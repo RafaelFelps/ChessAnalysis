@@ -82,8 +82,9 @@ A avaliação do motor é convertida em chance de vitória (0–100%). A perda d
 ## Tabuleiro
 
 - **Testar novas linhas**: arraste uma peça (ou clique nela e depois no destino) para jogar outro lance a partir de qualquer posição da partida. Só lances legais são aceitos; se o lance for inválido, a peça volta e o motivo aparece embaixo do tabuleiro (peça cravada, rei em xeque, vez do outro lado etc.). Na promoção você escolhe a peça.
-  - O lance abre uma **linha de teste** no painel lateral. Cada lance dela é avaliado pelo Stockfish e recebe a mesma classificação da revisão (Melhor, Erro, Capivarada…), com barra de avaliação, seta do melhor lance e a melhor linha.
-  - ◀/▶ (ou as setas do teclado) andam dentro da linha; jogar outro lance no meio dela substitui a continuação. **Voltar à partida** (ou Esc) retorna ao lance de origem. Jogar o mesmo lance da partida apenas avança na partida.
+  - O lance vira uma **variante** na aba Lances, numa linha recuada logo abaixo do lance de onde ela sai (como no chess.com). Dá para ter várias variantes no mesmo lance e subvariantes dentro de uma variante: jogar outro lance no meio de uma variante cria uma nova, sem apagar a anterior.
+  - Cada lance da variante é avaliado pelo Stockfish e recebe a mesma classificação da revisão (Melhor, Erro, Capivarada…), com cor e ícone na lista, barra de avaliação, seta do melhor lance e a melhor linha.
+  - Clique num lance da variante para ir até ele. ◀/▶ (ou as setas do teclado) andam dentro da variante; Esc volta à partida; o × no fim da linha (ou Delete) apaga a variante. Jogar um lance que já existe apenas navega até ele.
   - Funciona mesmo enquanto a partida ainda está sendo analisada (as buscas dividem o mesmo motor).
 - **Animação** das peças com velocidade configurável no topo (Desligada, Rápida, Normal, Lenta, Muito lenta).
 - **Setas**: botão direito + arrastar de uma casa a outra. Botão direito numa casa a marca com um círculo. Repetir remove.
