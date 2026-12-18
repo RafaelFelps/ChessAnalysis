@@ -288,8 +288,6 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 .hint { position: absolute; z-index: 2; pointer-events: none; border-radius: 50%; }
 .hint:not(.capture) { left: 36%; top: 36%; width: 28%; height: 28%; background: rgba(0, 0, 0, .18); }
 .hint.capture { inset: 4%; border: 5px solid rgba(0, 0, 0, .18); }
-.sq.illegal::before { content: ""; position: absolute; inset: 0; z-index: 2; background: rgba(220, 40, 40, .55); animation: illegal .6s ease-out forwards; }
-@keyframes illegal { to { opacity: 0; } }
 .promo { position: absolute; inset: 0; z-index: 30; background: rgba(0, 0, 0, .35); }
 .promo button {
   position: absolute; width: 12.5%; height: 12.5%; padding: 0; border: 0; border-radius: 50%;
@@ -303,16 +301,36 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 .line-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .line-head b { font-size: 14px; }
 .line-head .muted { font-size: 12px; }
-.line-head button { margin-left: auto; }
-.line-moves { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; }
-.line-moves .num { color: var(--muted); font-size: 12px; margin-left: 2px; }
-.line-mv {
-  display: inline-flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid transparent;
-  border-radius: 6px; padding: 2px 7px; font-weight: 600; font-size: 13px;
-}
-.line-mv:hover { border-color: var(--line); }
-.line-mv.active { border-color: #5c8bb0; background: #3a4552; }
-.line-mv .tl-dot { width: 14px; height: 14px; }
-.line-mv .spin { width: 10px; height: 10px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+.line-head { margin-bottom: 0; }
+.line-head .push { margin-left: auto; }
+.line-head button { white-space: nowrap; }
+.line-head .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.line-start { font-size: 12px; color: var(--muted); }
+
+/* variantes no painel de lances, como no chess.com */
+.tl-skip { color: #6f6c66; padding: 4px 6px; font-size: 13px; align-self: center; }
+.tl-vars {
+  grid-column: 1 / -1; margin: 3px 0 6px 18px; padding: 4px 6px 4px 8px;
+  background: rgba(255,255,255,.06); border-left: 2px solid #8b8880; border-radius: 0 6px 6px 0;
+  display: flex; flex-direction: column; gap: 2px; color: #e4e2dc;
+}
+.tl-vars.nested { flex-basis: 100%; margin: 3px 0 3px 4px; background: rgba(255,255,255,.07); border-left-color: #b5b2aa; }
+.tl-var { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 2px; font-size: 12.5px; padding: 2px 22px 2px 0; }
+.tl-vnum { color: #8b8880; font-size: 12px; margin: 0 1px 0 4px; font-variant-numeric: tabular-nums; }
+.tl-var > .tl-vnum:first-of-type { margin-left: 0; }
+.tl-vmv {
+  display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; color: inherit; font: inherit;
+  font-weight: 600; padding: 2px 4px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+}
+.tl-vmv:hover { background: rgba(255,255,255,.08); }
+.tl-vmv.active { background: #45433e; box-shadow: inset 0 -2px 0 var(--accent); }
+.tl-vmv .tl-piece { width: 15px; height: 15px; }
+.tl-vmv.b .tl-piece { filter: drop-shadow(0 0 1px rgba(255,255,255,.75)) drop-shadow(0 0 1px rgba(255,255,255,.35)); }
+.tl-vmv .tl-dot { width: 12px; height: 12px; }
+.tl-vmv .spin { width: 9px; height: 9px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; margin-left: 2px; }
+.tl-vdel {
+  position: absolute; top: 2px; right: 0; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px;
+  background: none; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; opacity: 0;
+}
+.tl-var:hover > .tl-vdel { opacity: 1; }
+.tl-vdel:hover { background: var(--panel-2); color: #ee6b5d; }
