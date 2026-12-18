@@ -68,6 +68,30 @@ function nonPawnMaterial(chess) {
 }
 
 // ---------- leitura do PGN ----------
+// Monta o objeto de lance usado em toda a análise a partir de um lance verbose do chess.js
+export function plyFromMove(m, index) {
+  const before = new Chess(m.before);
+  const moveNumber = Number(m.before.split(' ')[5]);
+  const npm = nonPawnMaterial(before);
+  const phase = npm <= 26 ? 'endgame' : moveNumber <= 12 ? 'opening' : 'middlegame';
+  return {
+    index,
+    san: m.san,
+    uci: m.from + m.to + (m.promotion || ''),
+    from: m.from,
+    to: m.to,
+    piece: m.piece,
+    color: m.color,
+    captured: m.captured,
+    promotion: m.promotion,
+    fenBefore: m.before,
+    fenAfter: m.after,
+    moveNumber,
+    phase,
+    legalCount: before.moves().length,
+  };
+}
+
 export function parseGame(pgn) {
   const chess = new Chess();
   chess.loadPgn(pgn);
@@ -78,29 +102,10 @@ export function parseGame(pgn) {
     (m) => Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])
   );
 
-  const plies = history.map((m, i) => {
-    const before = new Chess(m.before);
-    const moveNumber = Number(m.before.split(' ')[5]);
-    const npm = nonPawnMaterial(before);
-    const phase = npm <= 26 ? 'endgame' : moveNumber <= 12 ? 'opening' : 'middlegame';
-    return {
-      index: i,
-      san: m.san,
-      uci: m.from + m.to + (m.promotion || ''),
-      from: m.from,
-      to: m.to,
-      piece: m.piece,
-      color: m.color,
-      captured: m.captured,
-      promotion: m.promotion,
-      fenBefore: m.before,
-      fenAfter: m.after,
-      moveNumber,
-      phase,
-      legalCount: before.moves().length,
-      clock: clocks.length === history.length ? clocks[i] : null,
-    };
-  });
+  const plies = history.map((m, i) => ({
+    ...plyFromMove(m, i),
+    clock: clocks.length === history.length ? clocks[i] : null,
+  }));
 
   // tempo gasto por lance (usa incremento do TimeControl, ex.: "600+5")
   const [base, inc] = String(headers.TimeControl || '').split('+').map(Number);
@@ -115,13 +120,13 @@ export function parseGame(pgn) {
 }
 
 // ---------- avaliação ----------
-async function evaluatePosition(engine, fen, depth) {
+export async function evaluatePosition(engine, fen, depth, tag = null) {
   const c = new Chess(fen);
   if (c.isCheckmate()) return { terminal: true, win: c.turn() === 'w' ? 0 : 100, cp: null, mate: null, lines: [] };
   if (c.isStalemate() || c.isInsufficientMaterial() || c.isDraw())
     return { terminal: true, win: 50, cp: 0, mate: null, lines: [] };
 
-  const r = await engine.analyse(fen, depth);
+  const r = await engine.analyse(fen, depth, tag);
   const sign = c.turn() === 'w' ? 1 : -1;
   const lines = r.lines.map((l) => {
     const cp = l.cp != null ? sign * l.cp : null;
@@ -188,61 +193,75 @@ function materialLost(ply, afterEval) {
 }
 
 function classify(game, evals) {
-  const { plies } = game;
-  plies.forEach((ply, i) => {
-    const before = evals[i];
-    const after = evals[i + 1];
-    const persp = (w) => (ply.color === 'w' ? w : 100 - w);
-    const wBefore = persp(before.win);
-    const wAfter = persp(after.win);
-    const isBest = before.best === ply.uci;
-    const loss = isBest ? 0 : Math.max(0, wBefore - wAfter);
+  game.plies.forEach((ply, i) => classifyMove(ply, evals[i], evals[i + 1], game.plies[i - 1]));
+}
 
-    ply.wBefore = wBefore;
-    ply.wAfter = wAfter;
-    ply.loss = loss;
-    ply.isBest = isBest;
-    ply.accuracy = moveAccuracy(wBefore, wAfter);
-    ply.bestUci = before.best;
-    ply.bestSan = before.best ? pvToSan(ply.fenBefore, [before.best])[0] : null;
-    ply.bestLine = before.lines[0] ? pvToSan(ply.fenBefore, before.lines[0].pv, 8) : [];
-    ply.bestEval = before;
-    ply.evalAfter = after;
+// Classifica um lance a partir da avaliação antes/depois; prev é o lance anterior (para "chance perdida" e recapturas)
+export function classifyMove(ply, before, after, prev) {
+  const persp = (w) => (ply.color === 'w' ? w : 100 - w);
+  const wBefore = persp(before.win);
+  const wAfter = persp(after.win);
+  const isBest = before.best === ply.uci;
+  const loss = isBest ? 0 : Math.max(0, wBefore - wAfter);
 
-    const prev = plies[i - 1];
-    let cls;
-    if (ply.legalCount === 1) cls = 'forced';
-    else if (isBest && before.lines.length > 1) {
-      const gap = wBefore - persp(before.lines[1].win);
-      const obviousRecapture = prev && prev.captured && ply.captured && prev.to === ply.to;
-      cls = gap >= 15 && !obviousRecapture ? 'great' : 'best';
-    } else if (isBest) cls = 'best';
-    else if (loss < 2) cls = 'excellent';
-    else if (loss < 5) cls = 'good';
-    else if (loss >= 10 && prev && prev.loss >= 10 && wBefore >= 55 && wAfter >= 30) cls = 'miss';
-    else if (loss < 10) cls = 'inaccuracy';
-    else if (loss < 20) cls = 'mistake';
-    else cls = 'blunder';
-    ply.cls = cls;
+  ply.wBefore = wBefore;
+  ply.wAfter = wAfter;
+  ply.loss = loss;
+  ply.isBest = isBest;
+  ply.accuracy = moveAccuracy(wBefore, wAfter);
+  ply.bestUci = before.best;
+  ply.bestSan = before.best ? pvToSan(ply.fenBefore, [before.best])[0] : null;
+  ply.bestLine = before.lines[0] ? pvToSan(ply.fenBefore, before.lines[0].pv, 8) : [];
+  ply.bestEval = before;
+  ply.evalAfter = after;
 
-    // contexto extra para os insights
-    if (ERROR_CLASSES.has(cls)) {
-      const c = new Chess(ply.fenAfter);
-      if (after.best) {
-        try {
-          const reply = c.move(uciToMove(after.best));
-          ply.refutation = reply.san;
-          if (reply.captured && VALUES[reply.captured] >= 3 && materialLost(ply, after) >= 2) ply.hungPiece = reply.captured;
-        } catch {}
-      }
-      if (after.mate != null && persp(after.mate > 0 ? 100 : 0) === 0) ply.allowedMate = Math.abs(after.mate);
-      if (before.mate != null && persp(before.mate > 0 ? 100 : 0) === 100) ply.missedMate = Math.abs(before.mate);
-      if (ply.bestSan) {
-        ply.bestWasCapture = ply.bestSan.includes('x');
-        ply.bestWasCheck = /[+#]/.test(ply.bestSan);
-      }
+  let cls;
+  if (ply.legalCount === 1) cls = 'forced';
+  else if (isBest && before.lines.length > 1) {
+    const gap = wBefore - persp(before.lines[1].win);
+    const obviousRecapture = prev && prev.captured && ply.captured && prev.to === ply.to;
+    cls = gap >= 15 && !obviousRecapture ? 'great' : 'best';
+  } else if (isBest) cls = 'best';
+  else if (loss < 2) cls = 'excellent';
+  else if (loss < 5) cls = 'good';
+  else if (loss >= 10 && prev && prev.loss >= 10 && wBefore >= 55 && wAfter >= 30) cls = 'miss';
+  else if (loss < 10) cls = 'inaccuracy';
+  else if (loss < 20) cls = 'mistake';
+  else cls = 'blunder';
+  ply.cls = cls;
+
+  // contexto extra para os insights
+  if (ERROR_CLASSES.has(cls)) {
+    const c = new Chess(ply.fenAfter);
+    if (after.best) {
+      try {
+        const reply = c.move(uciToMove(after.best));
+        ply.refutation = reply.san;
+        if (reply.captured && VALUES[reply.captured] >= 3 && materialLost(ply, after) >= 2) ply.hungPiece = reply.captured;
+      } catch {}
     }
-  });
+    if (after.mate != null && persp(after.mate > 0 ? 100 : 0) === 0) ply.allowedMate = Math.abs(after.mate);
+    if (before.mate != null && persp(before.mate > 0 ? 100 : 0) === 100) ply.missedMate = Math.abs(before.mate);
+    if (ply.bestSan) {
+      ply.bestWasCapture = ply.bestSan.includes('x');
+      ply.bestWasCheck = /[+#]/.test(ply.bestSan);
+    }
+  }
+  return ply;
+}
+
+// Classifica um lance feito pelo usuário numa linha de teste, incluindo a checagem de brilhante
+export async function classifyLineMove(ply, before, after, prev, engine, depth) {
+  classifyMove(ply, before, after, prev);
+  if (['best', 'great', 'excellent'].includes(ply.cls)) {
+    const res = await detectBrilliant(ply, before, after, engine, depth);
+    if (res) {
+      ply.cls = 'brilliant';
+      ply.brilliantIdea = res.idea;
+      ply.brilliantLine = res.line;
+    }
+  }
+  return ply;
 }
 
 function harmonicMean(arr) {
