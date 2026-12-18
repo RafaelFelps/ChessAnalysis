@@ -1,0 +1,45 @@
+# Gera o instalador do Windows e publica numa Release do GitHub a cada tag v* (ex.: v1.1.0).
+# O botão "Verificar atualizações" do app busca o instalador da Release mais recente.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Confere a versão do package.json com a tag
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "A tag $GITHUB_REF_NAME não bate com a versão $VERSION do package.json"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Gera os executáveis
+        run: npx electron-builder --win --publish never
+
+      - name: Publica a Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.exe \
+            --title "Análise de Partidas $GITHUB_REF_NAME" \
+            --generate-notes

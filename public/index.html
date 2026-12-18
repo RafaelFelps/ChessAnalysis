@@ -54,6 +54,13 @@
       </form>
       <p id="searchError" class="error" hidden></p>
     </section>
+    <!-- Atualização do app (só aparece no app de desktop) -->
+    <section class="updater" id="updater" hidden>
+      <span class="muted" id="appVersion"></span>
+      <button type="button" class="ghost small" id="updateBtn">Verificar atualizações</button>
+      <p class="update-status muted" id="updateStatus" hidden></p>
+      <progress id="updateProgress" max="1" value="0" hidden></progress>
+    </section>
   </main>
 
   <!-- Tela 2: lista de partidas -->
