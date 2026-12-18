@@ -1,5 +1,9 @@
+import { Chess } from '/vendor/chess.js';
 import { Engine } from './engine.js';
-import { parseGame, analyzeGame, CLASSES, CLASS_ORDER, formatEval, estimateRating } from './analysis.js';
+import {
+  parseGame, analyzeGame, CLASSES, CLASS_ORDER, formatEval, estimateRating,
+  plyFromMove, evaluatePosition, classifyLineMove, PIECE_NAMES,
+} from './analysis.js';
 import { Board } from './board.js';
 import { buildInsights, describeMove } from './insights.js';
 
@@ -22,10 +26,12 @@ const state = (window.appState = {
   ply: 0,
   flipped: false,
   engine: null,
+  enginePromise: null,
   engineKind: null,
   runId: 0,
   analyzing: false,
   marks: {}, // setas/círculos do usuário por lance
+  line: null, // linha de teste: lances feitos pelo usuário a partir de um lance da partida
 });
 const board = new Board($('board'));
 
@@ -302,14 +308,30 @@ function engineLabel(e) {
   return `${names[e.kind] || 'Stockfish'}, ${e.threads} thread${e.threads > 1 ? 's' : ''}`;
 }
 
-async function getEngine() {
+// O mesmo motor atende a análise da partida e as linhas de teste (as buscas entram numa fila)
+function getEngine() {
   const kind = $('engineSel').value;
-  if (state.engine && state.engineKind === kind) return state.engine;
+  if (state.enginePromise && state.engineKind === kind) return state.enginePromise;
+  dropEngine();
+  state.engineKind = kind;
+  const p = (state.enginePromise = Engine.start(kind, 2).then((e) => {
+    if (state.enginePromise !== p) {
+      e.terminate();
+      throw new Error('motor substituído');
+    }
+    state.engine = e;
+    return e;
+  }));
+  p.catch(() => {
+    if (state.enginePromise === p) state.enginePromise = null;
+  });
+  return p;
+}
+
+function dropEngine() {
   if (state.engine) state.engine.terminate();
   state.engine = null;
-  state.engine = await Engine.start(kind, 2);
-  state.engineKind = kind;
-  return state.engine;
+  state.enginePromise = null;
 }
 
 // keepView: mantém lance atual, orientação e setas (usado ao reanalisar)
@@ -323,6 +345,7 @@ async function openGame(raw, { keepView = false } = {}) {
   // o PGN do Lichess só diz "Normal"/"Time forfeit"; usamos a descrição montada a partir do status
   if (raw.termination) game.headers.Termination = raw.termination;
   state.game = game;
+  closeLine();
   if (!keepView) {
     state.ply = 0;
     state.marks = {};
@@ -375,17 +398,15 @@ async function openGame(raw, { keepView = false } = {}) {
 }
 
 function stopAnalysis() {
-  if (state.analyzing && state.engine) {
-    // interrompe a análise em andamento recriando o motor
-    state.engine.terminate();
-    state.engine = null;
-  }
+  // interrompe a análise em andamento recriando o motor
+  if (state.analyzing) dropEngine();
   state.runId++;
   state.analyzing = false;
 }
 
 function leaveAnalysis() {
   stopAnalysis();
+  closeLine();
   show(state.games.length ? 'gamesView' : 'searchView');
 }
 
@@ -430,9 +451,11 @@ function fmtClock(s) {
 function update() {
   const g = state.game;
   if (!g) return;
-  const ply = state.ply ? g.plies[state.ply - 1] : null;
-  const fen = ply ? ply.fenAfter : g.startFen;
-  const analysed = !!g.evals;
+  const line = state.line;
+  const ply = line ? (line.idx ? line.moves[line.idx - 1] : g.plies[line.basePly - 1] || null) : state.ply ? g.plies[state.ply - 1] : null;
+  const fen = currentFen();
+  // na linha de teste cada lance é classificado assim que o motor termina
+  const analysed = line ? !!(ply && ply.cls) : !!g.evals;
 
   const arrows = [];
   let badge = null;
@@ -441,39 +464,20 @@ function update() {
     if (!ply.isBest && ply.bestUci && !['brilliant', 'forced'].includes(ply.cls))
       arrows.push({ from: ply.bestUci.slice(0, 2), to: ply.bestUci.slice(2, 4), color: '#4f9a2f' });
   }
-  const marks = (state.marks[state.ply] ||= { arrows: [], circles: [] });
+  const marksKey = line ? `linha${line.id}:${line.idx}` : state.ply;
+  const marks = (state.marks[marksKey] ||= { arrows: [], circles: [] });
   board.render(fen, { flipped: state.flipped, lastMove: ply, arrows, badge, marks, animMs: Number($('animSel').value) });
 
   $('topPlayer').innerHTML = playerBar(state.flipped ? 'w' : 'b');
   $('bottomPlayer').innerHTML = playerBar(state.flipped ? 'b' : 'w');
 
   // barra de avaliação
-  const ev = analysed ? g.evals[state.ply] : null;
-  const white = ev ? ev.win : 50;
-  $('evalFill').style.height = white + '%';
-  $('evalBar').classList.toggle('flipped', state.flipped);
-  // texto fica do lado de quem está melhor, sobre a cor dele
-  const whiteAhead = white >= 50;
-  $('evalText').textContent = ev ? formatEval(ev).replace(/^[+-]/, '').replace('M', 'M') : '';
-  $('evalText').className = whiteAhead !== state.flipped ? 'bottom' : 'top';
-  $('evalText').style.color = whiteAhead ? '#333' : '#f2f2f2';
+  const ev = line ? line.evals[line.idx] || null : analysed ? g.evals[state.ply] : null;
+  if (line && !ev) $('evalText').textContent = '…';
+  else renderEvalBar(ev);
 
-  // card do lance atual
-  if (ply && analysed) {
-    const c = CLASSES[ply.cls];
-    let line = !ply.isBest && ply.bestLine.length && !['brilliant', 'forced'].includes(ply.cls)
-      ? `<div class="line">Melhor linha: ${ply.bestLine.join(' ')} (${formatEval(ply.bestEval)})</div>` : '';
-    if (ply.cls === 'brilliant' && ply.brilliantLine?.length)
-      line = `<div class="line">Ideia: ${ply.san} ${ply.brilliantLine.join(' ')}</div>`;
-    $('moveInfo').innerHTML = `
-      <div class="title">${icon(ply.cls)} <span style="color:${c.color}">${ply.moveNumber}${ply.color === 'w' ? '.' : '...'} ${ply.san} — ${c.label}</span>
-      <span class="eval">${formatEval(ply.evalAfter)}</span></div>
-      <p>${describeMove(ply)}</p>${line}`;
-    $('moveInfo').style.borderLeftColor = c.color;
-    $('moveInfo').hidden = false;
-  } else {
-    $('moveInfo').hidden = true;
-  }
+  renderMoveCard(ply, analysed);
+  renderLineBox();
 
   document.querySelectorAll('.tl-mv').forEach((el) => el.classList.toggle('active', Number(el.dataset.ply) === state.ply));
   document.querySelectorAll('.tl-body').forEach((body) => {
@@ -488,15 +492,66 @@ function update() {
   if (cursor) cursor.style.left = (state.ply / g.plies.length) * 100 + '%';
 }
 
+function renderEvalBar(ev) {
+  const white = ev ? ev.win : 50;
+  $('evalFill').style.height = white + '%';
+  $('evalBar').classList.toggle('flipped', state.flipped);
+  // texto fica do lado de quem está melhor, sobre a cor dele
+  const whiteAhead = white >= 50;
+  $('evalText').textContent = ev ? formatEval(ev).replace(/^[+-]/, '').replace('M', 'M') : '';
+  $('evalText').className = whiteAhead !== state.flipped ? 'bottom' : 'top';
+  $('evalText').style.color = whiteAhead ? '#333' : '#f2f2f2';
+}
+
+// card do lance atual (da partida ou da linha de teste)
+function renderMoveCard(ply, analysed) {
+  const line = state.line;
+  if (line && line.idx && !analysed) {
+    $('moveInfo').innerHTML = `
+      <div class="title"><span>${ply.moveNumber}${ply.color === 'w' ? '.' : '...'} ${escapeHtml(ply.san)} — lance válido</span></div>
+      <p>Avaliando com o Stockfish…</p>`;
+    $('moveInfo').style.borderLeftColor = '#5c8bb0';
+    $('moveInfo').hidden = false;
+    return;
+  }
+  if (ply && analysed) {
+    const c = CLASSES[ply.cls];
+    let lineHtml = !ply.isBest && ply.bestLine.length && !['brilliant', 'forced'].includes(ply.cls)
+      ? `<div class="line">Melhor linha: ${ply.bestLine.join(' ')} (${formatEval(ply.bestEval)})</div>` : '';
+    if (ply.cls === 'brilliant' && ply.brilliantLine?.length)
+      lineHtml = `<div class="line">Ideia: ${ply.san} ${ply.brilliantLine.join(' ')}</div>`;
+    $('moveInfo').innerHTML = `
+      <div class="title">${icon(ply.cls)} <span style="color:${c.color}">${ply.moveNumber}${ply.color === 'w' ? '.' : '...'} ${ply.san} — ${c.label}</span>
+      <span class="eval">${formatEval(ply.evalAfter)}</span></div>
+      <p>${describeMove(ply)}</p>${lineHtml}`;
+    $('moveInfo').style.borderLeftColor = c.color;
+    $('moveInfo').hidden = false;
+  } else {
+    $('moveInfo').hidden = true;
+  }
+}
+
+// Ir para um lance da partida sai da linha de teste
 function goTo(ply) {
   if (!state.game) return;
+  closeLine();
   state.ply = Math.max(0, Math.min(state.game.plies.length, ply));
   update();
 }
 
+// Anterior/próximo andam dentro da linha de teste quando ela está aberta
+function step(delta) {
+  const line = state.line;
+  if (!line) return goTo(state.ply + delta);
+  const idx = line.idx + delta;
+  if (idx < 0) return goTo(line.basePly);
+  line.idx = Math.min(line.moves.length, idx);
+  update();
+}
+
 $('firstBtn').onclick = () => goTo(0);
-$('prevBtn').onclick = () => goTo(state.ply - 1);
-$('nextBtn').onclick = () => goTo(state.ply + 1);
+$('prevBtn').onclick = () => step(-1);
+$('nextBtn').onclick = () => step(1);
 $('lastBtn').onclick = () => goTo(Infinity);
 $('flipBtn').onclick = () => {
   state.flipped = !state.flipped;
@@ -504,14 +559,195 @@ $('flipBtn').onclick = () => {
 };
 document.addEventListener('keydown', (e) => {
   if ($('analysisView').hidden || e.target.matches('input, select')) return;
-  if (e.key === 'ArrowLeft') goTo(state.ply - 1);
-  else if (e.key === 'ArrowRight') goTo(state.ply + 1);
+  if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'Escape' && state.line) goTo(state.line.basePly);
   else if (e.key === 'Home') goTo(0);
   else if (e.key === 'End') goTo(Infinity);
   else if (e.key === 'f' || e.key === 'F') $('flipBtn').click();
   else return;
   e.preventDefault();
 });
+
+// ---------------- linhas de teste ----------------
+// O usuário move as peças a partir de qualquer lance da partida. Cada lance é validado pelo
+// chess.js e depois avaliado e classificado pelo Stockfish, como os lances da partida.
+const LINE_TAG = 'linha';
+const DEFAULT_HINT = $('boardHint').textContent;
+let lineSeq = 0;
+let lineRun = 0;
+let hintTimer = null;
+
+function gameFen(ply) {
+  return ply ? state.game.plies[ply - 1].fenAfter : state.game.startFen;
+}
+
+function lineFen(line, k) {
+  return k ? line.moves[k - 1].fenAfter : gameFen(line.basePly);
+}
+
+function currentFen() {
+  return state.line ? lineFen(state.line, state.line.idx) : gameFen(state.ply);
+}
+
+function closeLine() {
+  if (!state.line) return;
+  state.line = null;
+  lineRun++;
+  if (state.engine) state.engine.stop(LINE_TAG);
+}
+
+function boardMsg(text) {
+  const el = $('boardHint');
+  el.textContent = text;
+  el.classList.add('warn');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => {
+    el.textContent = DEFAULT_HINT;
+    el.classList.remove('warn');
+  }, 3000);
+}
+
+const COLOR_NAME = { w: 'brancas', b: 'pretas' };
+const FEMININE = new Set(['r', 'q']);
+const pieceName = (t) => `${FEMININE.has(t) ? 'a' : 'o'} ${PIECE_NAMES[t].toLowerCase()}`;
+
+board.legalTargets = (sq) => {
+  if (!state.game || $('analysisView').hidden) return null;
+  const chess = new Chess(currentFen());
+  const piece = chess.get(sq);
+  if (!piece) return null;
+  if (piece.color !== chess.turn()) {
+    boardMsg(`É a vez das ${COLOR_NAME[chess.turn()]}.`);
+    return null;
+  }
+  return [...new Set(chess.moves({ square: sq, verbose: true }).map((m) => m.to))];
+};
+
+// Explica por que o lance não vale
+board.onIllegal = (from, to) => {
+  const fen = currentFen();
+  const chess = new Chess(fen);
+  const piece = chess.get(from);
+  if (!piece) return;
+  const opp = piece.color === 'w' ? 'b' : 'w';
+  let why;
+  if (piece.type === 'k' && chess.isAttacked(to, opp)) why = 'o rei não pode ir para uma casa atacada';
+  else if (chess.inCheck()) why = 'seu rei está em xeque e esse lance não resolve';
+  else {
+    const t = new Chess(fen);
+    t.remove(from);
+    const king = t.findPiece({ type: 'k', color: piece.color })[0];
+    if (piece.type !== 'k' && king && t.isAttacked(king, opp)) why = `${pieceName(piece.type)} está cravad${FEMININE.has(piece.type) ? 'a' : 'o'} no rei`;
+    else why = `${pieceName(piece.type)} não pode ir para ${to}`;
+  }
+  boardMsg(`Lance inválido: ${why}.`);
+};
+
+board.onMove = async (from, to) => {
+  if (!state.game) return;
+  const fen = currentFen();
+  const chess = new Chess(fen);
+  const options = chess.moves({ verbose: true }).filter((m) => m.from === from && m.to === to);
+  if (!options.length) return board.onIllegal(from, to);
+  let promotion;
+  if (options.some((m) => m.promotion)) {
+    promotion = await board.askPromotion(to, chess.turn());
+    if (!promotion || currentFen() !== fen) return update();
+  }
+  playMove(chess.move({ from, to, promotion }));
+};
+
+function playMove(m) {
+  const g = state.game;
+  const uci = m.from + m.to + (m.promotion || '');
+  let line = state.line;
+
+  if (!line) {
+    // é o lance que foi jogado na partida: só avança
+    if (g.plies[state.ply] && g.plies[state.ply].uci === uci) return goTo(state.ply + 1);
+    line = state.line = { id: ++lineSeq, basePly: state.ply, moves: [], evals: [], idx: 0 };
+  } else {
+    // repetiu o próximo lance da própria linha: só avança
+    if (line.moves[line.idx] && line.moves[line.idx].uci === uci) return step(1);
+    // primeiro lance da linha igual ao da partida: volta para a partida
+    if (line.idx === 0 && g.plies[line.basePly] && g.plies[line.basePly].uci === uci) return goTo(line.basePly + 1);
+    // lance novo no meio da linha: descarta a continuação antiga
+    line.moves.length = line.idx;
+    line.evals.length = line.idx + 1;
+  }
+
+  line.moves.push(plyFromMove(m, line.basePly + line.idx));
+  line.idx++;
+  update();
+  analyseLine();
+}
+
+// Avalia as posições da linha ainda sem avaliação e classifica os lances
+async function analyseLine() {
+  const line = state.line;
+  if (!line) return;
+  const run = ++lineRun;
+  const live = () => run === lineRun && state.line === line;
+  const depth = Number($('depthSel').value);
+  if (state.engine) state.engine.stop(LINE_TAG); // a busca anterior da linha ficou obsoleta
+  let engine;
+  try {
+    engine = await (state.enginePromise || getEngine());
+  } catch (err) {
+    if (live()) boardMsg('Não foi possível carregar o Stockfish: ' + err.message);
+    return;
+  }
+  const g = state.game;
+  for (let k = 0; k <= line.moves.length; k++) {
+    if (!live()) return;
+    if (!line.evals[k]) {
+      const ev = k === 0 && g.evals ? g.evals[line.basePly] : await evaluatePosition(engine, lineFen(line, k), depth, LINE_TAG);
+      if (!live()) return;
+      line.evals[k] = ev;
+      if (line.idx === k) update();
+    }
+    const ply = line.moves[k - 1];
+    if (ply && !ply.cls && line.evals[k]) {
+      const prev = k > 1 ? line.moves[k - 2] : g.plies[line.basePly - 1];
+      const scored = { ...ply };
+      await classifyLineMove(scored, line.evals[k - 1], line.evals[k], prev, engine, depth);
+      if (!live()) return;
+      Object.assign(ply, scored);
+      update();
+    }
+  }
+}
+
+function renderLineBox() {
+  const box = $('lineBox');
+  const line = state.line;
+  if (!line) {
+    box.hidden = true;
+    return;
+  }
+  const g = state.game;
+  const base = g.plies[line.basePly - 1];
+  const from = base ? `após ${base.moveNumber}${base.color === 'w' ? '.' : '...'} ${escapeHtml(base.san)}` : 'na posição inicial';
+  let moves = '';
+  line.moves.forEach((p, i) => {
+    if (p.color === 'w') moves += `<span class="num">${p.moveNumber}.</span>`;
+    else if (i === 0) moves += `<span class="num">${p.moveNumber}...</span>`;
+    const c = p.cls ? CLASSES[p.cls] : null;
+    const mark = c ? `<span class="tl-dot" style="background:${c.color}" title="${c.label}">${c.symbol}</span>` : '<span class="spin" title="Avaliando…"></span>';
+    moves += `<button type="button" class="line-mv${line.idx === i + 1 ? ' active' : ''}" data-k="${i + 1}">${escapeHtml(p.san)}${mark}</button>`;
+  });
+  box.innerHTML = `
+    <div class="line-head"><b>Linha de teste</b><span class="muted">${from}</span>
+      <button type="button" class="ghost small" id="closeLineBtn" title="Voltar à partida (Esc)">Voltar à partida</button></div>
+    <div class="line-moves"><button type="button" class="line-mv line-start${line.idx === 0 ? ' active' : ''}" data-k="0">início</button>${moves}</div>`;
+  box.hidden = false;
+  box.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
+    line.idx = Number(b.dataset.k);
+    update();
+  }));
+  $('closeLineBtn').onclick = () => goTo(line.basePly);
+}
 
 // ---------------- abas ----------------
 $('tabs').addEventListener('click', (e) => {

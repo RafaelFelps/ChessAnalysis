@@ -71,7 +71,15 @@ export class Board {
     this.flipped = false;
     this.opts = {};
     this.marks = { arrows: [], circles: [] };
-    this.drag = null;
+    this.drag = null; // seta sendo desenhada (botão direito)
+    this.pieceDrag = null; // peça sendo arrastada (botão esquerdo)
+    this.selected = null; // casa da peça selecionada e seus destinos legais
+    // Callbacks definidos por quem usa o tabuleiro:
+    // legalTargets(sq) -> lista de casas de destino (ou null se a peça não pode ser movida)
+    // onMove(from, to) -> lance pedido pelo usuário; onIllegal(from, to) -> soltou numa casa inválida
+    this.legalTargets = null;
+    this.onMove = null;
+    this.onIllegal = null;
     this.bindEvents();
   }
 
@@ -87,20 +95,82 @@ export class Board {
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
 
     this.el.addEventListener('mousedown', (e) => {
+      if (e.button !== 2) return;
       const sq = this.squareAt(e.clientX, e.clientY);
       if (!sq) return;
-      if (e.button === 2) {
-        const color = e.shiftKey ? MARK_COLORS.shift : e.ctrlKey ? MARK_COLORS.ctrl : e.altKey ? MARK_COLORS.alt : MARK_COLORS.default;
-        this.drag = { from: sq, to: sq, color };
+      const color = e.shiftKey ? MARK_COLORS.shift : e.ctrlKey ? MARK_COLORS.ctrl : e.altKey ? MARK_COLORS.alt : MARK_COLORS.default;
+      this.drag = { from: sq, to: sq, color };
+    });
+
+    // botão esquerdo (ou toque): selecionar, arrastar e soltar peças
+    this.el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const sq = this.squareAt(e.clientX, e.clientY);
+      if (!sq) return;
+      // clique esquerdo limpa as marcações
+      this.marks.arrows.length = 0;
+      this.marks.circles.length = 0;
+      this.drawOverlay();
+      if (this.promo) return;
+
+      if (this.selected && sq !== this.selected.from && this.selected.targets.includes(sq)) {
+        const from = this.selected.from;
+        this.select(null);
+        this.onMove && this.onMove(from, sq);
         return;
       }
-      if (e.button === 0) {
-        // clique esquerdo: limpa as marcações
-        this.marks.arrows.length = 0;
-        this.marks.circles.length = 0;
-        this.drawOverlay();
+      const targets = this.legalTargets ? this.legalTargets(sq) : null;
+      if (!targets) {
+        // clicou numa casa vazia/peça adversária com uma peça selecionada: tentativa de lance inválido
+        if (this.selected && sq !== this.selected.from) {
+          const from = this.selected.from;
+          this.select(null);
+          this.flash(sq);
+          this.onIllegal && this.onIllegal(from, sq);
+        } else this.select(null);
+        return;
       }
+      const img = this.el.querySelector(`.piece[data-sq="${sq}"]`);
+      if (!img) return;
+      e.preventDefault();
+      const wasSelected = this.selected && this.selected.from === sq;
+      this.select({ from: sq, targets });
+      const r = img.getBoundingClientRect();
+      this.pieceDrag = { from: sq, img, wasSelected, moved: false, x0: e.clientX, y0: e.clientY, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+      this.el.setPointerCapture?.(e.pointerId);
     });
+
+    this.el.addEventListener('pointermove', (e) => {
+      const d = this.pieceDrag;
+      if (!d) return;
+      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+      d.moved = true;
+      d.img.classList.add('dragging');
+      d.img.style.transform = `translate(${e.clientX - d.cx}px, ${e.clientY - d.cy}px)`;
+    });
+
+    const endPieceDrag = (e) => {
+      const d = this.pieceDrag;
+      if (!d) return;
+      this.pieceDrag = null;
+      d.img.classList.remove('dragging');
+      d.img.style.transform = '';
+      if (!d.moved) {
+        // segundo clique na mesma peça desmarca
+        if (d.wasSelected) this.select(null);
+        return;
+      }
+      const to = e.type === 'pointerup' ? this.squareAt(e.clientX, e.clientY) : null;
+      if (!to || to === d.from) return;
+      this.select(null);
+      if (this.legalTargets && (this.legalTargets(d.from) || []).includes(to)) this.onMove && this.onMove(d.from, to);
+      else {
+        this.flash(to);
+        this.onIllegal && this.onIllegal(d.from, to);
+      }
+    };
+    this.el.addEventListener('pointerup', endPieceDrag);
+    this.el.addEventListener('pointercancel', endPieceDrag);
 
     this.el.addEventListener('mousemove', (e) => {
       if (!this.drag) return;
@@ -152,7 +222,7 @@ export class Board {
         const piece = p ? `<img class="piece" data-sq="${sq}" src="/pieces/${p}.svg" alt="" draggable="false">` : '';
         const coordFile = y === 7 ? `<span class="coord file">${FILES[f]}</span>` : '';
         const coordRank = x === 0 ? `<span class="coord rank">${r + 1}</span>` : '';
-        html += `<div class="sq ${light ? 'light' : 'dark'}${hl}">${coordRank}${coordFile}${piece}</div>`;
+        html += `<div class="sq ${light ? 'light' : 'dark'}${hl}" data-sq="${sq}">${coordRank}${coordFile}${piece}</div>`;
       }
     }
     html += '</div><svg class="overlay" viewBox="0 0 8 8"></svg>';
@@ -162,10 +232,67 @@ export class Board {
       const { x, y } = squareXY(opts.badge.square, this.flipped);
       html += `<div class="badge" style="left:calc(${(x + 1) * 12.5}% - 14px);top:calc(${y * 12.5}% - 10px);background:${c.color}" title="${c.label}">${c.symbol}</div>`;
     }
+    if (posChanged) this.selected = null;
+    if (this.promo) this.promo(null);
+    this.pieceDrag = null;
     this.el.innerHTML = html;
     this.drawOverlay();
+    this.drawSelection();
 
     if (posChanged && prevFlipped === this.flipped && opts.animMs > 0) this.animate(prevPieces, opts.animMs);
+  }
+
+  // Marca a peça selecionada e mostra os destinos legais (ponto em casa vazia, anel em captura)
+  select(sel) {
+    this.selected = sel;
+    this.drawSelection();
+  }
+
+  drawSelection() {
+    this.el.querySelectorAll('.sq.sel').forEach((el) => el.classList.remove('sel'));
+    this.el.querySelectorAll('.hint').forEach((el) => el.remove());
+    if (!this.selected) return;
+    const at = (sq) => this.el.querySelector(`.sq[data-sq="${sq}"]`);
+    at(this.selected.from)?.classList.add('sel');
+    for (const t of this.selected.targets) {
+      const el = at(t);
+      if (el) el.insertAdjacentHTML('beforeend', `<span class="hint${this.pieces[t] ? ' capture' : ''}"></span>`);
+    }
+  }
+
+  // Pisca a casa em vermelho (lance inválido)
+  flash(sq) {
+    const el = this.el.querySelector(`.sq[data-sq="${sq}"]`);
+    if (!el) return;
+    el.classList.remove('illegal');
+    void el.offsetWidth;
+    el.classList.add('illegal');
+    setTimeout(() => el.classList.remove('illegal'), 600);
+  }
+
+  // Escolha da peça na promoção. Resolve com 'q' | 'r' | 'b' | 'n', ou null se cancelar.
+  askPromotion(sq, color) {
+    return new Promise((resolve) => {
+      const { x, y } = squareXY(sq, this.flipped);
+      const down = y === 0; // a coluna de opções cresce para dentro do tabuleiro
+      const box = document.createElement('div');
+      box.className = 'promo';
+      box.innerHTML = ['q', 'n', 'r', 'b']
+        .map((p, i) => `<button type="button" data-p="${p}" style="left:${x * 12.5}%;top:${(down ? y + i : y - i) * 12.5}%"><img src="/pieces/${color}${p.toUpperCase()}.svg" alt=""></button>`)
+        .join('');
+      const done = (v) => {
+        this.promo = null;
+        box.remove();
+        resolve(v);
+      };
+      box.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const b = e.target.closest('button');
+        done(b ? b.dataset.p : null);
+      });
+      this.promo = done;
+      this.el.appendChild(box);
+    });
   }
 
   animate(prevPieces, ms) {
