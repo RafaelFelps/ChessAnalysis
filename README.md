@@ -23,9 +23,9 @@ Na página inicial do app há o botão **Verificar atualizações**. Ele compara
 
 Para publicar uma versão nova:
 
-1. Aumente `version` no `package.json` (ex.: `1.1.0`) e faça o commit.
-2. Crie e envie a tag correspondente: `git tag v1.1.0` e `git push origin v1.1.0`.
-3. O workflow `Release` do GitHub Actions gera os executáveis e cria a Release com eles.
+1. Aumente `version` no `package.json` (ex.: `1.2.0`).
+2. Leve a mudança para a `main`.
+3. O workflow `Release` do GitHub Actions gera os executáveis e cria a tag e a Release com eles. Se a versão já tiver Release, ele não faz nada.
 
 Para abrir o app sem gerar o instalador: `npm.cmd run app`. Dentro do app, F12 abre as ferramentas de desenvolvedor e F5 recarrega.
 
