@@ -2,6 +2,7 @@
 const { app, BrowserWindow, shell, Menu, dialog } = require('electron');
 const path = require('path');
 const { start } = require('../server.js');
+const { registerUpdater } = require('./updater.js');
 
 // Porta fixa: as preferências (motor, profundidade, último nick) ficam salvas por endereço,
 // então mudar de porta a cada abertura as perderia. Se estiver ocupada, usa uma livre.
@@ -36,7 +37,7 @@ async function createWindow() {
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     show: false,
-    webPreferences: { contextIsolation: true, sandbox: true },
+    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.js') },
   });
   Menu.setApplicationMenu(null);
 
@@ -68,11 +69,12 @@ app.on('second-instance', () => {
   win.focus();
 });
 
-app.whenReady().then(() =>
-  createWindow().catch((e) => {
+app.whenReady().then(() => {
+  registerUpdater();
+  return createWindow().catch((e) => {
     dialog.showErrorBox('Não foi possível iniciar', String(e && e.message ? e.message : e));
     app.quit();
-  })
-);
+  });
+});
 
 app.on('window-all-closed', () => app.quit());

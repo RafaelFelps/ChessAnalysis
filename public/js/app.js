@@ -710,3 +710,53 @@ try {
 } catch {
   setPlatform('chesscom');
 }
+
+// ---------------- atualização do app (só no app de desktop) ----------------
+const updater = window.appUpdater;
+if (updater) {
+  let pending = null; // resultado da última verificação com versão nova
+  const status = (msg, isError = false) => {
+    $('updateStatus').hidden = !msg;
+    $('updateStatus').textContent = msg || '';
+    $('updateStatus').classList.toggle('error', isError);
+  };
+  $('updater').hidden = false;
+  updater.version().then((v) => ($('appVersion').textContent = `Versão ${v}`));
+  updater.onProgress((p) => {
+    $('updateProgress').value = p;
+    status(`Baixando a atualização... ${Math.round(p * 100)}%`);
+  });
+
+  $('updateBtn').addEventListener('click', async () => {
+    const btn = $('updateBtn');
+    btn.disabled = true;
+    let installing = false;
+    try {
+      if (!pending) {
+        status('Procurando atualizações...');
+        const info = await updater.check();
+        if (!info.available) {
+          status(`Você já está na versão mais recente (${info.current}).`);
+          return;
+        }
+        pending = info;
+        status(`Nova versão disponível: ${info.latest} (você tem a ${info.current}).`);
+        btn.textContent = info.canInstall ? 'Instalar atualização' : 'Baixar atualização';
+        return;
+      }
+      $('updateProgress').hidden = !pending.canInstall;
+      const res = await updater.install();
+      if (res.installing) {
+        installing = true;
+        status('Instalando... o app vai fechar e abrir de novo na versão nova.');
+      } else {
+        status('A página da nova versão foi aberta no navegador.');
+      }
+    } catch (err) {
+      $('updateProgress').hidden = true;
+      status(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), true);
+    } finally {
+      btn.disabled = installing; // durante a instalação o app vai fechar sozinho
+    }
+  });
+}

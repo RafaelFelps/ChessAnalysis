@@ -72,6 +72,15 @@ select { background: var(--panel-2); border: 1px solid var(--line); border-radiu
 .ghost:hover { background: var(--line); }
 .ghost.small { padding: 4px 10px; }
 
+/* ---------- atualização do app ---------- */
+.updater {
+  max-width: 620px; margin: 40px auto 0; display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: center; gap: 10px; font-size: 13px;
+}
+.updater .update-status { flex-basis: 100%; text-align: center; margin: 0; }
+.updater .update-status.error { color: #ff8a80; }
+.updater progress { flex-basis: 100%; max-width: 320px; height: 8px; accent-color: var(--accent); }
+
 /* ---------- perfil e lista ---------- */
 .profile { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
 .profile img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--panel-2); }
