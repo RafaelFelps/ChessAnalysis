@@ -271,3 +271,39 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
   .game .date { display: none; }
   .topbar { padding: 10px 16px; }
 }
+
+/* ---------- linhas de teste (mover peças na revisão) ---------- */
+.piece { cursor: grab; }
+.piece.dragging { z-index: 20; cursor: grabbing; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
+.sq.sel::after { content: ""; position: absolute; inset: 0; background: rgba(20, 85, 30, .5); }
+.hint { position: absolute; z-index: 2; pointer-events: none; border-radius: 50%; }
+.hint:not(.capture) { left: 36%; top: 36%; width: 28%; height: 28%; background: rgba(0, 0, 0, .18); }
+.hint.capture { inset: 4%; border: 5px solid rgba(0, 0, 0, .18); }
+.sq.illegal::before { content: ""; position: absolute; inset: 0; z-index: 2; background: rgba(220, 40, 40, .55); animation: illegal .6s ease-out forwards; }
+@keyframes illegal { to { opacity: 0; } }
+.promo { position: absolute; inset: 0; z-index: 30; background: rgba(0, 0, 0, .35); }
+.promo button {
+  position: absolute; width: 12.5%; height: 12.5%; padding: 0; border: 0; border-radius: 50%;
+  background: #f2f2f2; box-shadow: 0 2px 6px rgba(0,0,0,.5);
+}
+.promo button:hover { background: #fff; border-radius: 4px; }
+.promo img { width: 100%; height: 100%; display: block; }
+.board-hint.warn { color: #ff8a80; font-weight: 600; }
+
+.line-box { background: var(--panel-2); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; border-left: 4px solid #5c8bb0; }
+.line-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.line-head b { font-size: 14px; }
+.line-head .muted { font-size: 12px; }
+.line-head button { margin-left: auto; }
+.line-moves { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; }
+.line-moves .num { color: var(--muted); font-size: 12px; margin-left: 2px; }
+.line-mv {
+  display: inline-flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid transparent;
+  border-radius: 6px; padding: 2px 7px; font-weight: 600; font-size: 13px;
+}
+.line-mv:hover { border-color: var(--line); }
+.line-mv.active { border-color: #5c8bb0; background: #3a4552; }
+.line-mv .tl-dot { width: 14px; height: 14px; }
+.line-mv .spin { width: 10px; height: 10px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.line-start { font-size: 12px; color: var(--muted); }

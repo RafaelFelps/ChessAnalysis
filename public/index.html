@@ -88,7 +88,7 @@
         <button id="lastBtn" title="Fim (End)">⏭</button>
         <button id="flipBtn" title="Girar tabuleiro (F)">⇅</button>
       </div>
-      <p class="board-hint">Botão direito + arrastar: seta · botão direito: marcar casa · Shift/Ctrl/Alt mudam a cor</p>
+      <p class="board-hint" id="boardHint">Arraste ou clique numa peça para testar outro lance · botão direito + arrastar: seta · botão direito: marcar casa · Shift/Ctrl/Alt mudam a cor</p>
     </section>
 
     <section class="side-col">
@@ -101,6 +101,7 @@
         <div class="muted" id="progressText">Carregando motor…</div>
         <div class="progress"><div id="progressFill"></div></div>
       </div>
+      <div id="lineBox" class="line-box" hidden></div>
       <div id="moveInfo" class="move-info" hidden></div>
       <div class="tabs" id="tabs">
         <button data-tab="summary" class="active">Resumo</button>

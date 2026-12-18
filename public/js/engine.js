@@ -17,6 +17,8 @@ export class Engine {
     this.worker = new Worker(def.url);
     this.listeners = new Set();
     this.failed = null;
+    this.queue = Promise.resolve(); // uma busca por vez: análise da partida e linhas de teste dividem o motor
+    this.currentTag = null;
     this.worker.onmessage = (e) => {
       const line = typeof e.data === 'string' ? e.data : String(e.data);
       if (line.startsWith('worker sent an error')) this.fail(line);
@@ -89,7 +91,17 @@ export class Engine {
   }
 
   // Analisa uma posição. Retorna linhas com score do ponto de vista de quem joga.
-  analyse(fen, depth) {
+  // As buscas entram numa fila; tag identifica quem pediu (para stop(tag) não interromper buscas de outros).
+  analyse(fen, depth, tag = null) {
+    const run = this.queue.then(() => {
+      this.currentTag = tag;
+      return this.search(fen, depth);
+    });
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  search(fen, depth) {
     return new Promise((resolve) => {
       const lines = [];
       const fn = (line) => {
@@ -106,6 +118,7 @@ export class Engine {
           };
         } else if (line.startsWith('bestmove')) {
           this.listeners.delete(fn);
+          this.currentTag = null;
           resolve({ lines: lines.filter(Boolean), bestmove: line.split(/\s+/)[1] });
         }
       };
@@ -115,8 +128,9 @@ export class Engine {
     });
   }
 
-  stop() {
-    this.send('stop');
+  // Interrompe a busca em andamento; com tag, só se ela foi pedida por essa tag
+  stop(tag) {
+    if (tag === undefined || (tag !== null && this.currentTag === tag)) this.send('stop');
   }
 
   terminate() {
