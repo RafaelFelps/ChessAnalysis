@@ -312,10 +312,11 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 /* variantes no painel de lances, como no chess.com */
 .tl-skip { color: #6f6c66; padding: 4px 6px; font-size: 13px; align-self: center; }
 .tl-vars {
-  grid-column: 1 / -1; margin: 2px 0 4px 18px; padding: 2px 0 2px 8px;
-  border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 2px;
+  grid-column: 1 / -1; margin: 3px 0 6px 18px; padding: 4px 6px 4px 8px;
+  background: rgba(255,255,255,.06); border-left: 2px solid #8b8880; border-radius: 0 6px 6px 0;
+  display: flex; flex-direction: column; gap: 2px; color: #e4e2dc;
 }
-.tl-vars.nested { flex-basis: 100%; margin: 2px 0 2px 6px; }
+.tl-vars.nested { flex-basis: 100%; margin: 3px 0 3px 4px; background: rgba(255,255,255,.07); border-left-color: #b5b2aa; }
 .tl-var { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 2px; font-size: 12.5px; padding: 2px 22px 2px 0; }
 .tl-vnum { color: #8b8880; font-size: 12px; margin: 0 1px 0 4px; font-variant-numeric: tabular-nums; }
 .tl-var > .tl-vnum:first-of-type { margin-left: 0; }
@@ -323,7 +324,7 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
   display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; color: inherit; font: inherit;
   font-weight: 600; padding: 2px 4px; border-radius: 4px; cursor: pointer; white-space: nowrap;
 }
-.tl-vmv:hover { background: var(--panel-2); }
+.tl-vmv:hover { background: rgba(255,255,255,.08); }
 .tl-vmv.active { background: #45433e; box-shadow: inset 0 -2px 0 var(--accent); }
 .tl-vmv .tl-piece { width: 15px; height: 15px; }
 .tl-vmv.b .tl-piece { filter: drop-shadow(0 0 1px rgba(255,255,255,.75)) drop-shadow(0 0 1px rgba(255,255,255,.35)); }
