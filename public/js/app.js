@@ -2,7 +2,7 @@ import { Chess } from '/vendor/chess.js';
 import { Engine } from './engine.js';
 import {
   parseGame, analyzeGame, CLASSES, CLASS_ORDER, formatEval, estimateRating,
-  plyFromMove, evaluatePosition, classifyLineMove, PIECE_NAMES,
+  plyFromMove, evaluatePosition, classifyLineMove,
 } from './analysis.js';
 import { Board } from './board.js';
 import { buildInsights, describeMove } from './insights.js';
@@ -683,40 +683,13 @@ function boardMsg(text) {
   }, 3000);
 }
 
-const COLOR_NAME = { w: 'brancas', b: 'pretas' };
-const FEMININE = new Set(['r', 'q']);
-const pieceName = (t) => `${FEMININE.has(t) ? 'a' : 'o'} ${PIECE_NAMES[t].toLowerCase()}`;
-
+// Lance ilegal: a peça só volta para a casa de origem, sem aviso
 board.legalTargets = (sq) => {
   if (!state.game || $('analysisView').hidden) return null;
   const chess = new Chess(currentFen());
   const piece = chess.get(sq);
-  if (!piece) return null;
-  if (piece.color !== chess.turn()) {
-    boardMsg(`É a vez das ${COLOR_NAME[chess.turn()]}.`);
-    return null;
-  }
+  if (!piece || piece.color !== chess.turn()) return null;
   return [...new Set(chess.moves({ square: sq, verbose: true }).map((m) => m.to))];
-};
-
-// Explica por que o lance não vale
-board.onIllegal = (from, to) => {
-  const fen = currentFen();
-  const chess = new Chess(fen);
-  const piece = chess.get(from);
-  if (!piece) return;
-  const opp = piece.color === 'w' ? 'b' : 'w';
-  let why;
-  if (piece.type === 'k' && chess.isAttacked(to, opp)) why = 'o rei não pode ir para uma casa atacada';
-  else if (chess.inCheck()) why = 'seu rei está em xeque e esse lance não resolve';
-  else {
-    const t = new Chess(fen);
-    t.remove(from);
-    const king = t.findPiece({ type: 'k', color: piece.color })[0];
-    if (piece.type !== 'k' && king && t.isAttacked(king, opp)) why = `${pieceName(piece.type)} está cravad${FEMININE.has(piece.type) ? 'a' : 'o'} no rei`;
-    else why = `${pieceName(piece.type)} não pode ir para ${to}`;
-  }
-  boardMsg(`Lance inválido: ${why}.`);
 };
 
 board.onMove = async (from, to) => {
@@ -724,7 +697,7 @@ board.onMove = async (from, to) => {
   const fen = currentFen();
   const chess = new Chess(fen);
   const options = chess.moves({ verbose: true }).filter((m) => m.from === from && m.to === to);
-  if (!options.length) return board.onIllegal(from, to);
+  if (!options.length) return;
   let promotion;
   if (options.some((m) => m.promotion)) {
     promotion = await board.askPromotion(to, chess.turn());

@@ -76,10 +76,9 @@ export class Board {
     this.selected = null; // casa da peça selecionada e seus destinos legais
     // Callbacks definidos por quem usa o tabuleiro:
     // legalTargets(sq) -> lista de casas de destino (ou null se a peça não pode ser movida)
-    // onMove(from, to) -> lance pedido pelo usuário; onIllegal(from, to) -> soltou numa casa inválida
+    // onMove(from, to) -> lance pedido pelo usuário (lances ilegais são ignorados)
     this.legalTargets = null;
     this.onMove = null;
-    this.onIllegal = null;
     this.bindEvents();
   }
 
@@ -121,13 +120,8 @@ export class Board {
       }
       const targets = this.legalTargets ? this.legalTargets(sq) : null;
       if (!targets) {
-        // clicou numa casa vazia/peça adversária com uma peça selecionada: tentativa de lance inválido
-        if (this.selected && sq !== this.selected.from) {
-          const from = this.selected.from;
-          this.select(null);
-          this.flash(sq);
-          this.onIllegal && this.onIllegal(from, sq);
-        } else this.select(null);
+        // casa vazia, peça adversária ou lance ilegal: só desmarca, sem aviso
+        this.select(null);
         return;
       }
       const img = this.el.querySelector(`.piece[data-sq="${sq}"]`);
@@ -164,10 +158,6 @@ export class Board {
       if (!to || to === d.from) return;
       this.select(null);
       if (this.legalTargets && (this.legalTargets(d.from) || []).includes(to)) this.onMove && this.onMove(d.from, to);
-      else {
-        this.flash(to);
-        this.onIllegal && this.onIllegal(d.from, to);
-      }
     };
     this.el.addEventListener('pointerup', endPieceDrag);
     this.el.addEventListener('pointercancel', endPieceDrag);
@@ -258,16 +248,6 @@ export class Board {
       const el = at(t);
       if (el) el.insertAdjacentHTML('beforeend', `<span class="hint${this.pieces[t] ? ' capture' : ''}"></span>`);
     }
-  }
-
-  // Pisca a casa em vermelho (lance inválido)
-  flash(sq) {
-    const el = this.el.querySelector(`.sq[data-sq="${sq}"]`);
-    if (!el) return;
-    el.classList.remove('illegal');
-    void el.offsetWidth;
-    el.classList.add('illegal');
-    setTimeout(() => el.classList.remove('illegal'), 600);
   }
 
   // Escolha da peça na promoção. Resolve com 'q' | 'r' | 'b' | 'n', ou null se cancelar.

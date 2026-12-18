@@ -288,8 +288,6 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 .hint { position: absolute; z-index: 2; pointer-events: none; border-radius: 50%; }
 .hint:not(.capture) { left: 36%; top: 36%; width: 28%; height: 28%; background: rgba(0, 0, 0, .18); }
 .hint.capture { inset: 4%; border: 5px solid rgba(0, 0, 0, .18); }
-.sq.illegal::before { content: ""; position: absolute; inset: 0; z-index: 2; background: rgba(220, 40, 40, .55); animation: illegal .6s ease-out forwards; }
-@keyframes illegal { to { opacity: 0; } }
 .promo { position: absolute; inset: 0; z-index: 30; background: rgba(0, 0, 0, .35); }
 .promo button {
   position: absolute; width: 12.5%; height: 12.5%; padding: 0; border: 0; border-radius: 50%;
