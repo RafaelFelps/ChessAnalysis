@@ -17,6 +17,16 @@ npm.cmd install
 npm.cmd run dist
 ```
 
+#### Atualizações
+
+Na página inicial do app há o botão **Verificar atualizações**. Ele compara a versão instalada com a última Release do GitHub e, se houver uma nova, baixa o instalador e o executa em modo silencioso; o app fecha e abre de novo já atualizado. Na versão portátil o botão abre a página da Release no navegador.
+
+Para publicar uma versão nova:
+
+1. Aumente `version` no `package.json` (ex.: `1.1.0`) e faça o commit.
+2. Crie e envie a tag correspondente: `git tag v1.1.0` e `git push origin v1.1.0`.
+3. O workflow `Release` do GitHub Actions gera os executáveis e cria a Release com eles.
+
 Para abrir o app sem gerar o instalador: `npm.cmd run app`. Dentro do app, F12 abre as ferramentas de desenvolvedor e F5 recarrega.
 
 ### No navegador
