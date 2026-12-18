@@ -31,7 +31,8 @@ const state = (window.appState = {
   runId: 0,
   analyzing: false,
   marks: {}, // setas/círculos do usuário por lance
-  line: null, // linha de teste: lances feitos pelo usuário a partir de um lance da partida
+  lines: [], // variantes criadas pelo usuário (ficam salvas enquanto a partida está aberta)
+  line: null, // variante onde o usuário está agora (null = na partida)
 });
 const board = new Board($('board'));
 
@@ -349,7 +350,14 @@ async function openGame(raw, { keepView = false } = {}) {
   if (!keepView) {
     state.ply = 0;
     state.marks = {};
+    state.lines = [];
     state.flipped = game.myColor === 'b';
+  } else {
+    // reanálise: as variantes ficam, mas são avaliadas de novo quando visitadas
+    for (const l of state.lines) {
+      l.evals = [];
+      for (const p of l.moves) p.cls = null;
+    }
   }
 
   $('gameLink').href = raw.url;
@@ -452,7 +460,7 @@ function update() {
   const g = state.game;
   if (!g) return;
   const line = state.line;
-  const ply = line ? (line.idx ? line.moves[line.idx - 1] : g.plies[line.basePly - 1] || null) : state.ply ? g.plies[state.ply - 1] : null;
+  const ply = line ? line.moves[line.idx - 1] : state.ply ? g.plies[state.ply - 1] : null;
   const fen = currentFen();
   // na linha de teste cada lance é classificado assim que o motor termina
   const analysed = line ? !!(ply && ply.cls) : !!g.evals;
@@ -479,12 +487,14 @@ function update() {
   renderMoveCard(ply, analysed);
   renderLineBox();
 
-  document.querySelectorAll('.tl-mv').forEach((el) => el.classList.toggle('active', Number(el.dataset.ply) === state.ply));
+  document.querySelectorAll('.tl-mv').forEach((el) => el.classList.toggle('active', !line && Number(el.dataset.ply) === state.ply));
+  document.querySelectorAll('.tl-vmv').forEach((el) =>
+    el.classList.toggle('active', !!line && Number(el.dataset.line) === line.id && Number(el.dataset.k) === line.idx));
   document.querySelectorAll('.tl-body').forEach((body) => {
     // rola só a lista (scrollIntoView rolaria a página inteira)
-    const act = body.querySelector('.tl-mv.active');
+    const act = body.querySelector('.tl-mv.active, .tl-vmv.active');
     if (!act || !body.clientHeight) return;
-    const top = act.offsetTop - body.offsetTop;
+    const top = act.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
     if (top < body.scrollTop || top > body.scrollTop + body.clientHeight - act.offsetHeight)
       body.scrollTop = top - body.clientHeight / 2;
   });
@@ -539,14 +549,28 @@ function goTo(ply) {
   update();
 }
 
-// Anterior/próximo andam dentro da linha de teste quando ela está aberta
+// Vai para a posição k de uma variante (line = null: lance k da partida).
+// A posição 0 de uma variante é a posição de onde ela sai, então vai para quem a contém.
+function goToNode(line, k) {
+  while (line && k <= 0) {
+    k = line.base;
+    line = line.parent;
+  }
+  if (!line) return goTo(k);
+  const entering = state.line !== line;
+  if (entering) closeLine();
+  state.line = line;
+  state.ply = rootBase(line);
+  line.idx = Math.min(line.moves.length, k);
+  update();
+  if (entering) analyseLine();
+}
+
+// Anterior/próximo andam dentro da variante quando o usuário está nela
 function step(delta) {
   const line = state.line;
   if (!line) return goTo(state.ply + delta);
-  const idx = line.idx + delta;
-  if (idx < 0) return goTo(line.basePly);
-  line.idx = Math.min(line.moves.length, idx);
-  update();
+  goToNode(line, Math.min(line.moves.length, line.idx + delta));
 }
 
 $('firstBtn').onclick = () => goTo(0);
@@ -561,7 +585,7 @@ document.addEventListener('keydown', (e) => {
   if ($('analysisView').hidden || e.target.matches('input, select')) return;
   if (e.key === 'ArrowLeft') step(-1);
   else if (e.key === 'ArrowRight') step(1);
-  else if (e.key === 'Escape' && state.line) goTo(state.line.basePly);
+  else if (e.key === 'Escape' && state.line) goTo(rootBase(state.line));
   else if (e.key === 'Home') goTo(0);
   else if (e.key === 'End') goTo(Infinity);
   else if (e.key === 'f' || e.key === 'F') $('flipBtn').click();
@@ -582,9 +606,37 @@ function gameFen(ply) {
   return ply ? state.game.plies[ply - 1].fenAfter : state.game.startFen;
 }
 
+// Variantes formam uma árvore: cada uma sai da posição `base` de quem a contém
+// (parent = null: o lance `base` da partida; senão: o lance `base` de outra variante)
 function lineFen(line, k) {
-  return k ? line.moves[k - 1].fenAfter : gameFen(line.basePly);
+  if (!line) return gameFen(k);
+  return k ? line.moves[k - 1].fenAfter : lineFen(line.parent, line.base);
 }
+
+// lance que levou à posição k (null na posição inicial)
+function plyBefore(line, k) {
+  if (!line) return k ? state.game.plies[k - 1] : null;
+  return k ? line.moves[k - 1] : plyBefore(line.parent, line.base);
+}
+
+// avaliação já conhecida da posição k (undefined se ainda não avaliada)
+function knownEval(line, k) {
+  if (!line) return state.game.evals ? state.game.evals[k] : undefined;
+  return line.evals[k] || (k === 0 ? knownEval(line.parent, line.base) : undefined);
+}
+
+// lance da partida de onde a variante (ou a variante que a contém) sai
+function rootBase(line) {
+  while (line.parent) line = line.parent;
+  return line.base;
+}
+
+// índice absoluto (em meios-lances desde o início) da posição k
+function absPly(line, k) {
+  return line ? absPly(line.parent, line.base) + k : k;
+}
+
+const childLines = (parent, base) => state.lines.filter((l) => l.parent === parent && l.base === base);
 
 function currentFen() {
   return state.line ? lineFen(state.line, state.line.idx) : gameFen(state.ply);
@@ -595,6 +647,29 @@ function closeLine() {
   state.line = null;
   lineRun++;
   if (state.engine) state.engine.stop(LINE_TAG);
+}
+
+// Apaga a variante e as que saem dela
+function deleteLine(line) {
+  const doomed = new Set([line]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const l of state.lines) {
+      if (!doomed.has(l) && doomed.has(l.parent)) {
+        doomed.add(l);
+        grew = true;
+      }
+    }
+  }
+  const inside = state.line && doomed.has(state.line);
+  state.lines = state.lines.filter((l) => !doomed.has(l));
+  for (const key of Object.keys(state.marks)) if ([...doomed].some((l) => key.startsWith(`linha${l.id}:`))) delete state.marks[key];
+  renderMoveList();
+  if (inside) {
+    closeLine();
+    goToNode(line.parent, line.base);
+  } else update();
 }
 
 function boardMsg(text) {
@@ -661,26 +736,37 @@ board.onMove = async (from, to) => {
 function playMove(m) {
   const g = state.game;
   const uci = m.from + m.to + (m.promotion || '');
-  let line = state.line;
+  const cur = state.line;
+  const k = cur ? cur.idx : state.ply;
 
-  if (!line) {
-    // é o lance que foi jogado na partida: só avança
-    if (g.plies[state.ply] && g.plies[state.ply].uci === uci) return goTo(state.ply + 1);
-    line = state.line = { id: ++lineSeq, basePly: state.ply, moves: [], evals: [], idx: 0 };
+  // é o próximo lance de onde o usuário está (na partida ou na variante): só avança
+  const next = cur ? cur.moves[k] : g.plies[k];
+  if (next && next.uci === uci) return goToNode(cur, k + 1);
+  // já existe uma variante que começa com esse lance aqui: entra nela
+  const known = childLines(cur, k).find((l) => l.moves[0].uci === uci);
+  if (known) return goToNode(known, 1);
+
+  const ply = plyFromMove(m, absPly(cur, k));
+  if (cur && k === cur.moves.length) {
+    // no fim da variante: continua a mesma variante
+    cur.moves.push(ply);
+    cur.idx++;
   } else {
-    // repetiu o próximo lance da própria linha: só avança
-    if (line.moves[line.idx] && line.moves[line.idx].uci === uci) return step(1);
-    // primeiro lance da linha igual ao da partida: volta para a partida
-    if (line.idx === 0 && g.plies[line.basePly] && g.plies[line.basePly].uci === uci) return goTo(line.basePly + 1);
-    // lance novo no meio da linha: descarta a continuação antiga
-    line.moves.length = line.idx;
-    line.evals.length = line.idx + 1;
+    // lance diferente do que veio depois: abre uma variante nova (como no chess.com)
+    const line = { id: ++lineSeq, parent: cur, base: k, moves: [ply], evals: [], idx: 1 };
+    state.lines.push(line);
+    closeLine();
+    state.line = line;
+    state.ply = rootBase(line);
+    showMovesTab();
   }
-
-  line.moves.push(plyFromMove(m, line.basePly + line.idx));
-  line.idx++;
+  renderMoveList();
   update();
   analyseLine();
+}
+
+function showMovesTab() {
+  document.querySelector('#tabs [data-tab="moves"]').click();
 }
 
 // Avalia as posições da linha ainda sem avaliação e classifica os lances
@@ -698,27 +784,27 @@ async function analyseLine() {
     if (live()) boardMsg('Não foi possível carregar o Stockfish: ' + err.message);
     return;
   }
-  const g = state.game;
   for (let k = 0; k <= line.moves.length; k++) {
     if (!live()) return;
     if (!line.evals[k]) {
-      const ev = k === 0 && g.evals ? g.evals[line.basePly] : await evaluatePosition(engine, lineFen(line, k), depth, LINE_TAG);
+      const ev = knownEval(line, k) || (await evaluatePosition(engine, lineFen(line, k), depth, LINE_TAG));
       if (!live()) return;
       line.evals[k] = ev;
       if (line.idx === k) update();
     }
     const ply = line.moves[k - 1];
     if (ply && !ply.cls && line.evals[k]) {
-      const prev = k > 1 ? line.moves[k - 2] : g.plies[line.basePly - 1];
       const scored = { ...ply };
-      await classifyLineMove(scored, line.evals[k - 1], line.evals[k], prev, engine, depth);
+      await classifyLineMove(scored, line.evals[k - 1], line.evals[k], plyBefore(line, k - 1), engine, depth);
       if (!live()) return;
       Object.assign(ply, scored);
+      renderMoveList();
       update();
     }
   }
 }
 
+// Faixa acima do card do lance: de onde a variante sai e como voltar
 function renderLineBox() {
   const box = $('lineBox');
   const line = state.line;
@@ -726,27 +812,15 @@ function renderLineBox() {
     box.hidden = true;
     return;
   }
-  const g = state.game;
-  const base = g.plies[line.basePly - 1];
+  const base = plyBefore(line, 0);
   const from = base ? `após ${base.moveNumber}${base.color === 'w' ? '.' : '...'} ${escapeHtml(base.san)}` : 'na posição inicial';
-  let moves = '';
-  line.moves.forEach((p, i) => {
-    if (p.color === 'w') moves += `<span class="num">${p.moveNumber}.</span>`;
-    else if (i === 0) moves += `<span class="num">${p.moveNumber}...</span>`;
-    const c = p.cls ? CLASSES[p.cls] : null;
-    const mark = c ? `<span class="tl-dot" style="background:${c.color}" title="${c.label}">${c.symbol}</span>` : '<span class="spin" title="Avaliando…"></span>';
-    moves += `<button type="button" class="line-mv${line.idx === i + 1 ? ' active' : ''}" data-k="${i + 1}">${escapeHtml(p.san)}${mark}</button>`;
-  });
   box.innerHTML = `
-    <div class="line-head"><b>Linha de teste</b><span class="muted">${from}</span>
-      <button type="button" class="ghost small" id="closeLineBtn" title="Voltar à partida (Esc)">Voltar à partida</button></div>
-    <div class="line-moves"><button type="button" class="line-mv line-start${line.idx === 0 ? ' active' : ''}" data-k="0">início</button>${moves}</div>`;
+    <div class="line-head"><b>Variante</b><span class="muted">${from}</span>
+      <button type="button" class="ghost small push" id="closeLineBtn" title="Voltar à partida (Esc)">Voltar à partida</button>
+      <button type="button" class="ghost small" id="deleteLineBtn" title="Apagar esta variante e as que saem dela">Apagar</button></div>`;
   box.hidden = false;
-  box.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
-    line.idx = Number(b.dataset.k);
-    update();
-  }));
-  $('closeLineBtn').onclick = () => goTo(line.basePly);
+  $('closeLineBtn').onclick = () => goTo(rootBase(line));
+  $('deleteLineBtn').onclick = () => deleteLine(line);
 }
 
 // ---------------- abas ----------------
@@ -797,16 +871,26 @@ function renderTimeline(container) {
     </div>`;
   };
 
+  // Variantes aparecem logo abaixo do lance que substituem, como no chess.com.
+  // Se a variante troca um lance das brancas, a linha da partida é dividida: "3. e3 …" / variante / "3. … e6".
+  const skip = '<div class="tl-skip">…</div>';
   let rows = '';
   for (let i = 0; i < g.plies.length; i++) {
     const p = g.plies[i];
+    const num = `<div class="tl-num">${p.moveNumber}.</div>`;
     if (p.color === 'w') {
-      rows += `<div class="tl-num">${p.moveNumber}.</div>${cell(p)}${cell(g.plies[i + 1])}`;
+      const black = g.plies[i + 1];
+      const varsW = variationsHtml(null, i);
+      if (varsW && black) rows += `${num}${cell(p)}${skip}${varsW}${num}${skip}${cell(black)}`;
+      else rows += `${num}${cell(p)}${cell(black)}${varsW}`;
+      if (black) rows += variationsHtml(null, i + 1);
       i++;
     } else {
-      rows += `<div class="tl-num">${p.moveNumber}.</div><div></div>${cell(p)}`;
+      rows += `${num}<div></div>${cell(p)}${variationsHtml(null, i)}`;
     }
   }
+  // variantes jogadas a partir da posição final
+  rows += variationsHtml(null, g.plies.length);
 
   const total = (color) => g.plies.filter((p) => p.color === color && p.timeSpent != null).reduce((a, p) => a + p.timeSpent, 0);
   const count = (color) => g.plies.filter((p) => p.color === color && p.timeSpent != null).length;
@@ -818,10 +902,50 @@ function renderTimeline(container) {
       </div>`
     : '<p class="muted small">Esta partida não tem registro de relógio.</p>';
 
+  const oldBody = container.querySelector('.tl-body');
+  const scroll = oldBody ? oldBody.scrollTop : 0; // redesenhar não pode pular a rolagem
   container.innerHTML = `
     <div class="tl-grid tl-labels"><div></div><div><span class="dot w"></span>Brancas</div><div><span class="dot b"></span>Pretas</div></div>
     <div class="tl-grid tl-body">${rows}</div>${foot}`;
+  container.querySelector('.tl-body').scrollTop = scroll;
   container.querySelectorAll('.tl-mv').forEach((el) => (el.onclick = () => goTo(Number(el.dataset.ply))));
+  const byId = (id) => state.lines.find((l) => l.id === Number(id));
+  container.querySelectorAll('.tl-vmv').forEach((el) => (el.onclick = () => goToNode(byId(el.dataset.line), Number(el.dataset.k))));
+  container.querySelectorAll('.tl-vdel').forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    deleteLine(byId(el.dataset.line));
+  }));
+}
+
+// Bloco com as variantes que saem da posição `base` (substituem o lance seguinte)
+function variationsHtml(parent, base) {
+  const lines = childLines(parent, base);
+  if (!lines.length) return '';
+  return `<div class="tl-vars${parent ? ' nested' : ''}">${lines.map(lineHtml).join('')}</div>`;
+}
+
+// Uma variante em linha corrida: "2… f6 3. h3 h5", com as sub-variantes recuadas no meio
+function lineHtml(line) {
+  let html = '';
+  let needNum = true;
+  line.moves.forEach((p, i) => {
+    if (p.color === 'w') html += `<span class="tl-vnum">${p.moveNumber}.</span>`;
+    else if (needNum) html += `<span class="tl-vnum">${p.moveNumber}…</span>`;
+    needNum = false;
+    const c = p.cls ? CLASSES[p.cls] : null;
+    const san = p.piece !== 'p' && !p.san.startsWith('O-O') ? p.san.slice(1) : p.san;
+    const piece = p.piece !== 'p' && !p.san.startsWith('O-O') ? `<img class="tl-piece" src="/pieces/${p.color}${p.piece.toUpperCase()}.svg" alt="">` : '';
+    const colored = c && ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(p.cls) ? ` style="color:${c.color}"` : '';
+    const mark = c ? `<span class="tl-dot" style="background:${c.color}" title="${c.label}">${c.symbol}</span>` : '<span class="spin" title="Avaliando…"></span>';
+    html += `<button type="button" class="tl-vmv ${p.color}" data-line="${line.id}" data-k="${i + 1}" title="${p.moveNumber}${p.color === 'w' ? '.' : '...'} ${escapeHtml(p.san)}${c ? ' · ' + c.label : ''}">${piece}<span${colored}>${escapeHtml(san)}</span>${mark}</button>`;
+    // sub-variantes que trocam este lance aparecem logo depois dele
+    const subs = variationsHtml(line, i);
+    if (subs) {
+      html += subs;
+      needNum = true;
+    }
+  });
+  return `<div class="tl-var"><button type="button" class="tl-vdel" data-line="${line.id}" title="Apagar variante">×</button>${html}</div>`;
 }
 
 // ---------------- resumo ----------------
