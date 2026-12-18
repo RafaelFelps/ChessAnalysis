@@ -1,11 +1,14 @@
-# Gera o instalador do Windows e publica numa Release do GitHub a cada tag v* (ex.: v1.1.0).
+# Gera o instalador do Windows e publica numa Release do GitHub quando a versão do package.json muda na main.
 # O botão "Verificar atualizações" do app busca o instalador da Release mais recente.
 name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+    paths:
+      - package.json
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,30 +19,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Confere a versão do package.json com a tag
-        shell: bash
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "A tag $GITHUB_REF_NAME não bate com a versão $VERSION do package.json"
-            exit 1
-          fi
-
-      - run: npm ci
-
-      - name: Gera os executáveis
-        run: npx electron-builder --win --publish never
-
-      - name: Publica a Release
+      - name: Confere se a versão já foi publicada
+        id: version
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.exe \
-            --title "Análise de Partidas $GITHUB_REF_NAME" \
+          VERSION=$(node -p "require('./package.json').version")
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "A Release v$VERSION já existe; nada a fazer."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.version.outputs.exists == 'false'
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.version.outputs.exists == 'false'
+        run: npm ci
+
+      - name: Gera os executáveis
+        if: steps.version.outputs.exists == 'false'
+        run: npx electron-builder --win --publish never
+
+      - name: Publica a Release
+        if: steps.version.outputs.exists == 'false'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/*.exe \
+            --target "$GITHUB_SHA" \
+            --title "Análise de Partidas $TAG" \
             --generate-notes
