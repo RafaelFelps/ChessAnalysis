@@ -427,3 +427,7 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 @media (max-width: 600px) {
   .pf-axis { grid-template-columns: 88px 1fr 76px; font-size: 12px; gap: 8px; }
 }
+/* o tabuleiro do puzzle cabe inteiro na janela, sem rolar */
+@media (min-width: 901px) {
+  #pfPuzzle { grid-template-columns: min(600px, max(320px, calc(100vh - 310px))) minmax(0, 1fr); }
+}
