@@ -266,7 +266,7 @@ export function initProfile({ openGame, animMs }) {
         <p class="muted small">${fmtDate(r.from)} a ${fmtDate(r.to)}${saved.failed ? ` · ${saved.failed} partida(s) não puderam ser lidas` : ''}</p></div>
         <button type="button" class="ghost small" id="pfNew">Nova análise</button>
       </div>
-      <div class="pf-stats">${stat(r.games, 'partidas')}${stat(r.wins, 'vitórias')}${stat(r.losses, 'derrotas')}${stat(r.draws, 'empates')}${stat(r.accuracy == null ? '—' : r.accuracy.toFixed(1), 'precisão média')}</div>`;
+      <div class="pf-stats">${stat(r.games, r.games === 1 ? 'partida' : 'partidas')}${stat(r.wins, r.wins === 1 ? 'vitória' : 'vitórias')}${stat(r.losses, r.losses === 1 ? 'derrota' : 'derrotas')}${stat(r.draws, r.draws === 1 ? 'empate' : 'empates')}${stat(r.accuracy == null ? '—' : r.accuracy.toFixed(1), 'precisão média')}</div>`;
     $('pfNew').onclick = showSetup;
     renderTab();
     window.scrollTo(0, 0);
