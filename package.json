@@ -34,7 +34,7 @@
     "files": [
       "server.js",
       "electron/**",
-      "!electron/splash.bmp",
+      "!electron/splash/**",
       "public/**",
       "package.json",
       "!node_modules/**/*",
@@ -53,6 +53,7 @@
       "node_modules/stockfish19/bin/stockfish-19-single.*",
       "node_modules/stockfish19/bin/stockfish-19-lite-single.*"
     ],
+    "beforePack": "./electron/splash/portable.js",
     "asar": true,
     "compression": "maximum",
     "win": {
@@ -83,7 +84,7 @@
     },
     "portable": {
       "artifactName": "AnaliseDePartidas-Portatil-${version}.${ext}",
-      "splashImage": "electron/splash.bmp",
+      "splashImage": "electron/splash/splash.bmp",
       "unpackDirName": true
     }
   }
