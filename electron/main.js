@@ -1,13 +1,15 @@
 // App de desktop: sobe o servidor local dentro do próprio app e abre a interface numa janela
-const { app, BrowserWindow, shell, Menu, dialog } = require('electron');
+const { app, BrowserWindow, shell, Menu, dialog, net, protocol } = require('electron');
+const http = require('http');
 const path = require('path');
 const { start } = require('../server.js');
 const { registerUpdater } = require('./updater.js');
 
-// Porta fixa: as preferências (motor, profundidade, último nick) ficam salvas por endereço,
-// então mudar de porta a cada abertura as perderia. Se estiver ocupada, usa uma livre.
+// Endereço fixo da interface: as análises e as preferências ficam salvas por endereço (com a porta),
+// então mudar de porta as esconderia.
 const APP_PORT = 51730;
 const HOST = '127.0.0.1';
+const ORIGIN = `http://${HOST}:${APP_PORT}`;
 
 // Uma única instância: abrir de novo só traz a janela existente para frente.
 // app.quit() não interrompe este arquivo, por isso o início fica condicionado a ter a trava.
@@ -18,16 +20,42 @@ let win = null;
 
 async function startServer() {
   try {
-    return await start(APP_PORT, HOST);
+    await start(APP_PORT, HOST);
   } catch (e) {
-    if (e.code !== 'EADDRINUSE') throw e;
-    return start(0, HOST);
+    // EADDRINUSE: outro programa usa a porta. EACCES: o Windows a reservou (Hyper-V, WSL e Docker
+    // reservam faixas que mudam a cada inicialização) ou outro usuário a ocupa.
+    if (!['EADDRINUSE', 'EACCES'].includes(e.code)) throw e;
+    redirectOrigin(await start(0, HOST));
   }
 }
 
+// O servidor ficou em outra porta: a página continua em ORIGIN, e o app busca cada pedido na porta real
+function redirectOrigin(port) {
+  protocol.handle('http', (request) => {
+    if (!request.url.startsWith(`${ORIGIN}/`)) return net.fetch(request, { bypassCustomProtocolHandlers: true });
+    return fetchLocal(port, request.url.slice(ORIGIN.length));
+  });
+}
+
+// Só há pedidos GET ao servidor local
+function fetchLocal(port, urlPath) {
+  return new Promise((resolve, reject) => {
+    http.get({ host: HOST, port, path: urlPath, agent: false }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('error', reject);
+      res.on('end', () => {
+        const empty = [204, 304].includes(res.statusCode);
+        const headers = { ...res.headers };
+        for (const h of ['connection', 'keep-alive', 'transfer-encoding']) delete headers[h];
+        resolve(new Response(empty ? null : Buffer.concat(chunks), { status: res.statusCode, headers }));
+      });
+    }).on('error', reject);
+  });
+}
+
 async function createWindow() {
-  const port = await startServer();
-  const origin = `http://${HOST}:${port}`;
+  await startServer();
 
   win = new BrowserWindow({
     width: 1400,
@@ -49,7 +77,7 @@ async function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(origin)) {
+    if (!url.startsWith(ORIGIN)) {
       e.preventDefault();
       if (/^https?:\/\//.test(url)) shell.openExternal(url);
     }
@@ -62,7 +90,7 @@ async function createWindow() {
   });
 
   win.once('ready-to-show', () => win.show());
-  await win.loadURL(origin);
+  await win.loadURL(ORIGIN);
 }
 
 app.on('second-instance', () => {
