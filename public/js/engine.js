@@ -1,18 +1,22 @@
 // Wrapper UCI para o Stockfish rodando em Web Worker
+// fallback: motor usado quando a versão multi-thread não roda no navegador
 export const ENGINES = {
-  sf19mt: { url: '/vendor/stockfish19/stockfish-19.js', threads: true },
+  sf19mt: { url: '/vendor/stockfish19/stockfish-19.js', threads: true, fallback: 'sf19' },
   sf19: { url: '/vendor/stockfish19/stockfish-19-single.js' },
   sf19lite: { url: '/vendor/stockfish19/stockfish-19-lite-single.js' },
+  sf18mt: { url: '/vendor/stockfish18/stockfish-18.js', threads: true, fallback: 'sf18lite' },
+  sf18lite: { url: '/vendor/stockfish18/stockfish-18-lite-single.js' },
   full: { url: '/vendor/stockfish/stockfish-17.1-single-a496a04.js' },
   lite: { url: '/vendor/stockfish/stockfish-17.1-lite-single-03e3232.js' },
 };
 
 export class Engine {
   constructor(kind = 'sf19mt') {
-    let def = ENGINES[kind] || ENGINES.sf19;
+    if (!ENGINES[kind]) kind = 'sf19';
     // a versão multi-thread precisa de SharedArrayBuffer (página isolada); senão usa 1 thread
-    if (def.threads && !self.crossOriginIsolated) def = ENGINES.sf19;
-    this.kind = def === ENGINES[kind] ? kind : 'sf19';
+    if (ENGINES[kind].threads && !self.crossOriginIsolated) kind = ENGINES[kind].fallback;
+    const def = ENGINES[kind];
+    this.kind = kind;
     this.threads = def.threads ? Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)) : 1;
     this.worker = new Worker(def.url);
     this.listeners = new Set();
@@ -44,9 +48,10 @@ export class Engine {
       return engine;
     } catch (err) {
       engine.terminate();
-      if (engine.kind !== 'sf19mt') throw err;
+      const { fallback: other } = ENGINES[engine.kind];
+      if (!other) throw err;
       console.warn('Stockfish multi-thread indisponível, usando 1 thread:', err.message);
-      const fallback = new Engine('sf19');
+      const fallback = new Engine(other);
       await fallback.init(multiPv, hashMb);
       return fallback;
     }

@@ -20,6 +20,7 @@ const MIME = {
 const ROUTES = [
   ['/vendor/chess.js', path.join(ROOT, 'node_modules/chess.js/dist/esm/chess.js')],
   ['/vendor/stockfish/', path.join(ROOT, 'node_modules/stockfish/src/')],
+  ['/vendor/stockfish18/', path.join(ROOT, 'node_modules/stockfish18/bin/')],
   ['/vendor/stockfish19/', path.join(ROOT, 'node_modules/stockfish19/bin/')],
 ];
 
