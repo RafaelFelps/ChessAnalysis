@@ -47,7 +47,7 @@ Abra http://localhost:5173. No app ou no navegador, escolha o site (chess.com ou
 
 - Busca suas partidas pelas APIs públicas do chess.com e do Lichess (filtro por ritmo, carrega partidas mais antigas).
 - Mostra a precisão oficial do site ao lado da nossa, quando a partida já foi analisada lá.
-- Analisa cada posição com o **Stockfish 19** rodando no navegador (WebAssembly), com opção de voltar ao 17.1.
+- Analisa cada posição com o **Stockfish 19** rodando no navegador (WebAssembly), com opção de usar o 18 ou o 17.1.
 - Classifica cada lance: Brilhante, Ótimo lance, Melhor, Excelente, Bom, Forçado, Imprecisão, Erro, Chance perdida e Capivarada.
 - Calcula a precisão de cada jogador (no geral e por fase: abertura, meio-jogo e final).
 - Gera um resumo com o ponto de virada, onde você errou, o que fez bem, dicas de treino e momentos-chave clicáveis.
@@ -112,7 +112,9 @@ A avaliação do motor é convertida em chance de vitória (0–100%). A perda d
 | Stockfish 19 · multi-thread (padrão) | Usa vários núcleos. Se o navegador não suportar, cai sozinho para 1 thread. |
 | Stockfish 19 · 1 thread | Rede neural completa (~94 MB, carregada do disco local). |
 | Stockfish 19 Lite | Bem mais leve, um pouco mais fraco. |
-| Stockfish 17.1 / 17.1 Lite | Versões anteriores. |
+| Stockfish 18 · multi-thread | Versão anterior, com a rede neural completa. Se o navegador não suportar vários núcleos, cai para o 18 Lite. |
+| Stockfish 18 Lite | Versão anterior, mais leve. |
+| Stockfish 17.1 / 17.1 Lite | Versões mais antigas, em 1 thread. |
 
 O motor e a profundidade em uso aparecem na barra de progresso da análise. As preferências ficam salvas no navegador.
 

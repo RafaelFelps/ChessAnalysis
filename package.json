@@ -1,7 +1,7 @@
 {
   "name": "chess-analysis",
   "productName": "Análise de Partidas",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Análise de partidas do chess.com e do Lichess com Stockfish",
   "author": "Rafael Felipe da Silva",
   "main": "electron/main.js",
@@ -16,7 +16,8 @@
   "dependencies": {
     "chess.js": "^1.4.0",
     "stockfish": "^17.1.0",
-    "stockfish19": "npm:stockfish@^19.0.1"
+    "stockfish18": "npm:stockfish@^18.0.8",
+    "stockfish19": "npm:stockfish@^19.0.2"
   },
   "devDependencies": {
     "electron": "^45.2.3",
@@ -41,6 +42,10 @@
       "node_modules/stockfish/package.json",
       "node_modules/stockfish/src/stockfish-17.1-single-*",
       "node_modules/stockfish/src/stockfish-17.1-lite-single-*",
+      "node_modules/stockfish18/package.json",
+      "node_modules/stockfish18/bin/stockfish-18.js",
+      "node_modules/stockfish18/bin/stockfish-18.wasm",
+      "node_modules/stockfish18/bin/stockfish-18-lite-single.*",
       "node_modules/stockfish19/package.json",
       "node_modules/stockfish19/bin/stockfish-19.js",
       "node_modules/stockfish19/bin/stockfish-19.wasm",
