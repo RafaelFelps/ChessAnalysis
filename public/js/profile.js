@@ -384,13 +384,14 @@ export function initProfile({ openGame, animMs }) {
     const { themes, repeated, moves } = current.report;
     if (!themes.length) return '<div class="headline">Nenhum erro grave nesse período.</div>';
     const top = themes.find((t) => !t.broad && t.decisive) || themes[0]; // prefere um tipo de erro concreto
-    const max = Math.max(...themes.map((t) => t.count));
+    const byCount = [...themes].sort((a, b) => b.count - a.count || b.decisive - a.decisive);
+    const max = byCount[0].count;
     const ex = (list) => linkList(list.map(({ g, e }) => gameLink(g, e.ply + 1, errorText(e))));
     return `
       <div class="headline">O erro que mais custa partidas: ${top.label.toLowerCase()}, ${top.decisive === 1 ? 'que decidiu 1 derrota' : `que decidiu ${top.decisive} derrotas`}.</div>
-      <h3>Tipos de erro, do que mais custa ao que menos custa</h3>
+      <h3>Tipos de erro, do mais frequente ao menos frequente</h3>
       <p class="muted small">O número é a quantidade de erros graves (10 pontos ou mais de chance de vitória perdidos). "Outros erros" são os que não perdem material nem levam a mate direto.</p>
-      ${themes.map((t) => barRow(t.label, t.count, max, `${t.decisive === 1 ? 'decidiu 1 derrota' : `decidiu ${t.decisive} derrotas`} · em ${t.games} ${t.games === 1 ? 'partida' : 'partidas'}`, `<p class="pf-tip">${t.tip}</p>${ex(t.examples)}`)).join('')}
+      ${byCount.map((t) => barRow(t.label, t.count, max, `${t.decisive === 1 ? 'decidiu 1 derrota' : `decidiu ${t.decisive} derrotas`} · em ${t.games} ${t.games === 1 ? 'partida' : 'partidas'}`, `<p class="pf-tip">${t.tip}</p>${ex(t.examples)}`)).join('')}
       <h3>O mesmo erro na mesma posição</h3>
       ${repeated.length ? `<p class="muted small">Vermelho é o lance que você repete; verde é o melhor.</p><div class="pf-boards">${repeated
         .map((p) => `<div class="pf-pos"><div class="board" data-fen="${p.fen}" data-flip="${p.color === 'b' ? 1 : 0}" data-bad="${p.uci}" data-best="${p.bestUci}"></div>
