@@ -207,7 +207,7 @@ function renderGameList() {
         <span class="stripe"></span>
         <div class="tc"><b>${formatTc(g.time_control)}</b>${TIME_CLASS[g.time_class] || g.time_class}</div>
         <div class="who">
-          <div><span class="dot ${meWhite ? 'b' : 'w'}"></span>vs <b>${escapeHtml(opp.username)}</b> <span class="muted">(${opp.rating})</span> <span class="muted small">· você ${me.rating}</span></div>
+          <div><span class="dot ${meWhite ? 'w' : 'b'}" title="Você jogou de ${meWhite ? 'brancas' : 'pretas'}"></span>vs <b>${escapeHtml(opp.username)}</b> <span class="muted">(${opp.rating})</span> <span class="muted small">· você ${me.rating}, de ${meWhite ? 'brancas' : 'pretas'}</span></div>
           <div class="opening">${escapeHtml(openingName(g))}</div>
         </div>
         <span class="result-pill">${out === 'win' ? 'Vitória' : out === 'loss' ? 'Derrota' : 'Empate'}</span>
