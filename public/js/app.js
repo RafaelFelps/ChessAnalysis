@@ -233,7 +233,7 @@ $('filters').addEventListener('click', (e) => {
 
 // ---------------- análise ----------------
 function engineLabel(e) {
-  const names = { sf19mt: 'Stockfish 19', sf19: 'Stockfish 19', sf19lite: 'Stockfish 19 Lite', full: 'Stockfish 17.1', lite: 'Stockfish 17.1 Lite' };
+  const names = { sf19mt: 'Stockfish 19', sf19: 'Stockfish 19', sf19lite: 'Stockfish 19 Lite', sf18mt: 'Stockfish 18', sf18lite: 'Stockfish 18 Lite', full: 'Stockfish 17.1', lite: 'Stockfish 17.1 Lite' };
   return `${names[e.kind] || 'Stockfish'}, ${e.threads} thread${e.threads > 1 ? 's' : ''}`;
 }
 
