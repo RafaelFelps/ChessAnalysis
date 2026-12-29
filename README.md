@@ -68,7 +68,7 @@ A aba **Perfil** analisa de uma vez as suas últimas 50, 100 ou 300 partidas, s�
 
 Critérios: posição ganha é 75% ou mais de chance de vitória; erro grave é perder 10 pontos ou mais; lance decisivo é o último erro grave cometido quando ainda havia 40% ou mais de chance.
 
-A análise usa vários Stockfish 19 Lite em paralelo. As partidas analisadas ficam salvas neste computador, então dá para parar e continuar, e a análise seguinte só avalia as partidas novas. A média de estilo foi calculada com partidas da [base pública do Lichess](https://database.lichess.org/) (CC0).
+A análise usa vários Stockfish 19 Lite em paralelo. Abrir uma partida pelo relatório é imediato: ela usa a avaliação já feita, e **Analisar novamente** refaz com o motor do topo. Análises completas também ficam guardadas e reabrem na hora. As partidas analisadas ficam salvas neste computador, então dá para parar e continuar, e a análise seguinte só avalia as partidas novas. A média de estilo foi calculada com partidas da [base pública do Lichess](https://database.lichess.org/) (CC0).
 
 ## Como os lances são classificados
 

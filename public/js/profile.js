@@ -20,7 +20,7 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
 };
 
-// openGame(raw, nick, lance): abre a análise completa da partida; animMs(): velocidade da animação
+// openGame(raw, nick, lance, análise pronta): abre a partida; animMs(): velocidade da animação
 export function initProfile({ openGame, animMs }) {
   let platform = 'chesscom';
   let user = '';
@@ -131,7 +131,8 @@ export function initProfile({ openGame, animMs }) {
       const pending = [];
       for (let i = 0; i < games.length; i++) {
         const known = await dbGet('digests', digestKey(games[i], name, depth));
-        if (known) digests[i] = known;
+        // resumos de versões antigas não têm as avaliações: refaz para a partida abrir na hora
+        if (known?.evals) digests[i] = known;
         else pending.push(i);
       }
       progress('Carregando o Stockfish…', 0);
@@ -427,7 +428,7 @@ export function initProfile({ openGame, animMs }) {
 
   function openFrom(url, ply) {
     const g = current.digests.find((x) => x.url === url);
-    if (g) openGame(g.raw, current.saved.username, ply);
+    if (g) openGame(g.raw, current.saved.username, ply, g.evals ? { evals: g.evals, info: `${g.engine}, na análise de perfil` } : null);
   }
 
   // ---------------- puzzles ----------------

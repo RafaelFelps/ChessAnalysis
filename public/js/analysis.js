@@ -153,6 +153,34 @@ export async function analyzeGame(game, engine, depth, onProgress, isCancelled) 
   return game;
 }
 
+// Versão enxuta da análise para guardar: as avaliações (com linhas curtas) e os lances brilhantes
+export function packAnalysis(game) {
+  return {
+    evals: packEvals(game.evals),
+    brilliants: game.plies
+      .filter((p) => p.cls === 'brilliant')
+      .map((p) => ({ ply: p.index, idea: p.brilliantIdea, line: p.brilliantLine })),
+  };
+}
+
+export const packEvals = (evals) => evals.map((e) => ({ ...e, lines: e.lines.map((l) => ({ ...l, pv: l.pv.slice(0, 8) })) }));
+
+// Remonta a partida analisada a partir do que foi guardado, sem usar o motor.
+// Devolve false se os dados não correspondem à partida.
+export function restoreAnalysis(game, { evals, brilliants = [] }) {
+  if (evals.length !== game.plies.length + 1) return false;
+  classify(game, evals);
+  for (const b of brilliants) {
+    const ply = game.plies[b.ply];
+    ply.cls = 'brilliant';
+    ply.brilliantIdea = b.idea;
+    ply.brilliantLine = b.line;
+  }
+  game.evals = evals;
+  game.summary = { w: summarize(game, 'w'), b: summarize(game, 'b') };
+  return true;
+}
+
 // ---------- classificação ----------
 // Segunda passada: promove a "Brilhante" os lances bons que são sacrifícios com ideia (ver brilliant.js)
 async function findBrilliants(game, evals, engine, depth) {
