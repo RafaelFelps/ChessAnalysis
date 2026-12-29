@@ -6,7 +6,7 @@ Ferramenta local para analisar suas partidas do chess.com ou do Lichess lance a 
 
 ### App para Windows
 
-Instale com `AnaliseDePartidas-Setup-<versão>.exe` (cria atalho na área de trabalho e no menu Iniciar) ou use `AnaliseDePartidas-Portatil-<versão>.exe`, que roda sem instalar. Os dois ficam na pasta `dist/` depois de gerar o build.
+Instale com `AnaliseDePartidas-Setup-<versão>.exe` (cria atalho na área de trabalho e no menu Iniciar) ou use `AnaliseDePartidas-Portatil-<versão>.exe`, que roda sem instalar. O portátil se descompacta a cada abertura e leva uns 20 segundos para mostrar a janela; enquanto isso aparece um aviso na tela. Os dois ficam na pasta `dist/` depois de gerar o build.
 
 > O executável não é assinado, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
 
@@ -63,12 +63,12 @@ A aba **Perfil** analisa de uma vez as suas últimas 50, 100 ou 300 partidas, s�
 - **Derrotas**: por que você perdeu, com cada derrota em uma causa só (no tempo com posição ganha, posição ganha entregue, erro grave em jogo equilibrado, abertura…). Clique numa causa para ver as partidas e abrir a análise no lance decisivo.
 - **Erros repetidos**: os tipos de erro ordenados por quantas derrotas decidiram, o mesmo lance ruim repetido na mesma posição e os lances que mais dão errado.
 - **Estilo de jogo**: ataque, simplificação, ritmo e roque comparados com a média de jogadores do mesmo ritmo, conversão de vantagem, precisão por fase e aberturas.
-- **Plano de 30 dias**: três focos escolhidos pelo que mais custou partidas, com tarefas e um puzzle por dia. O que você marca fica salvo.
+- **Plano de 30 dias**: três focos escolhidos pelo que mais custou partidas, com tarefas e um puzzle por dia. O que você marca fica salvo. **Apagar análise** (no relatório ou em "Análises salvas") remove o relatório, o plano e o progresso dos puzzles.
 - **Puzzles**: até 30 posições em que você errou, conferidas com busca mais funda para ter resposta clara.
 
 Critérios: posição ganha é 75% ou mais de chance de vitória; erro grave é perder 10 pontos ou mais; lance decisivo é o último erro grave cometido quando ainda havia 40% ou mais de chance.
 
-A análise usa vários Stockfish 19 Lite em paralelo. As partidas analisadas ficam salvas neste computador, então dá para parar e continuar, e a análise seguinte só avalia as partidas novas. A média de estilo foi calculada com partidas da [base pública do Lichess](https://database.lichess.org/) (CC0).
+A análise usa vários Stockfish 19 Lite em paralelo. Abrir uma partida pelo relatório é imediato: ela usa a avaliação já feita, e **Analisar novamente** refaz com o motor do topo. Análises completas também ficam guardadas e reabrem na hora. As partidas analisadas ficam salvas neste computador, então dá para parar e continuar, e a análise seguinte só avalia as partidas novas. A média de estilo foi calculada com partidas da [base pública do Lichess](https://database.lichess.org/) (CC0).
 
 ## Como os lances são classificados
 

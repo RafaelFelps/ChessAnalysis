@@ -2,7 +2,7 @@ import { Chess } from '/vendor/chess.js';
 import { Engine } from './engine.js';
 import {
   parseGame, analyzeGame, CLASSES, CLASS_ORDER, formatEval, estimateRating,
-  plyFromMove, evaluatePosition, classifyLineMove,
+  plyFromMove, evaluatePosition, classifyLineMove, packAnalysis, restoreAnalysis,
 } from './analysis.js';
 import { Board } from './board.js';
 import { buildInsights, describeMove } from './insights.js';
@@ -10,6 +10,7 @@ import {
   api, lichessApi, normalizeLichess, outcomeFor, openingName, escapeHtml, TIME_CLASS, SITE, LICHESS_SPEED,
 } from './sources.js';
 import { initProfile } from './profile.js';
+import { dbGet, dbPut } from './profile-data.js';
 
 const $ = (id) => document.getElementById(id);
 const PHASE_NAMES = { opening: 'Abertura', middlegame: 'Meio-jogo', endgame: 'Final' };
@@ -265,7 +266,8 @@ function dropEngine() {
 
 // keepView: mantém lance atual, orientação e setas (usado ao reanalisar)
 // username/ply/fromProfile: usados pela aba Perfil para abrir a partida de um jogador num lance específico
-async function openGame(raw, { keepView = false, username = state.username, ply = 0, fromProfile = false } = {}) {
+// ready: análise já feita pelo perfil, usada quando não há uma completa guardada
+async function openGame(raw, { keepView = false, username = state.username, ply = 0, fromProfile = false, ready = null } = {}) {
   const game = parseGame(raw.pgn);
   game.raw = raw;
   game.timeClass = raw.time_class;
@@ -303,8 +305,18 @@ async function openGame(raw, { keepView = false, username = state.username, ply 
   update();
 
   const runId = ++state.runId;
-  state.analyzing = true;
   const depth = Number($('depthSel').value);
+  const kind = $('engineSel').value;
+  if (!keepView) {
+    const known = (await savedAnalysis(raw, fromProfile ? null : { kind, depth })) || ready;
+    if (runId !== state.runId) return;
+    if (known && restoreAnalysis(game, known)) {
+      game.analysisInfo = known.info;
+      showAnalysis();
+      return;
+    }
+  }
+  state.analyzing = true;
   const started = performance.now();
   try {
     $('progressText').textContent = 'Carregando o Stockfish…';
@@ -327,13 +339,29 @@ async function openGame(raw, { keepView = false, username = state.username, ply 
     if (!result || runId !== state.runId) return;
     game.analysisInfo = `${engineLabel(engine)} · profundidade ${depth} · ${Math.round((performance.now() - started) / 1000)}s`;
     state.analyzing = false;
-    $('progress').hidden = true;
-    renderSummary();
-    renderMoveList();
-    update();
+    showAnalysis();
+    dbPut('analyses', raw.url, { ...packAnalysis(game), kind, depth, info: game.analysisInfo })
+      .catch((err) => console.warn('Análise não guardada:', err));
   } catch (err) {
     console.error(err);
     if (runId === state.runId) $('progressText').textContent = 'Falha na análise: ' + err.message;
+  }
+}
+
+function showAnalysis() {
+  $('progress').hidden = true;
+  renderSummary();
+  renderMoveList();
+  update();
+}
+
+// Análise completa já feita desta partida. want = { kind, depth }: só serve se foi com esse motor e profundidade
+async function savedAnalysis(raw, want) {
+  try {
+    const a = await dbGet('analyses', raw.url);
+    return a && (!want || (a.kind === want.kind && a.depth === want.depth)) ? a : null;
+  } catch {
+    return null; // sem armazenamento local: analisa normalmente
   }
 }
 
@@ -371,7 +399,7 @@ $('navProfile').addEventListener('click', () => {
   show('profileView');
 });
 const profile = initProfile({
-  openGame: (raw, username, ply) => openGame(raw, { username, ply, fromProfile: true }),
+  openGame: (raw, username, ply, ready) => openGame(raw, { username, ply, ready, fromProfile: true }),
   animMs: () => Number($('animSel').value),
 });
 

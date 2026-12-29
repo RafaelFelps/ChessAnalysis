@@ -66,14 +66,14 @@ async function lichessGames(username, classes, max, onProgress, isCancelled) {
 }
 
 // ---------- IndexedDB ----------
-// digests: resultado da análise de cada partida (evita reanalisar); reports: relatórios salvos
+// digests: resumo de cada partida no perfil; reports: relatórios salvos; analyses: análises completas de partidas abertas
 let dbPromise = null;
 function db() {
   dbPromise ||= new Promise((resolve, reject) => {
-    const req = indexedDB.open('perfil', 1);
+    const req = indexedDB.open('perfil', 2);
     req.onupgradeneeded = () => {
-      req.result.createObjectStore('digests');
-      req.result.createObjectStore('reports');
+      for (const name of ['digests', 'reports', 'analyses'])
+        if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

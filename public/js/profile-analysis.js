@@ -1,6 +1,6 @@
 // Análise em massa para a aba Perfil: avalia as partidas em paralelo, resume cada uma e monta os puzzles
 import { Engine } from './engine.js';
-import { parseGame, evaluatePosition, classifyMove, summarize, balance, uciToMove, pvToSan } from './analysis.js';
+import { parseGame, evaluatePosition, classifyMove, summarize, balance, uciToMove, pvToSan, packEvals } from './analysis.js';
 import { outcomeFor, openingName, lossReason } from './sources.js';
 import { styleOf } from './profile-style.js';
 import { Chess } from '/vendor/chess.js';
@@ -109,6 +109,8 @@ export async function digestGame(engine, raw, username, depth, cache) {
     phases: Object.fromEntries(Object.entries(sum.phases).map(([k, v]) => [k, [v.accuracy, v.moves]])),
     finalWin, peakWin: Math.max(...wins), lowWin: Math.min(...wins),
     errors,
+    evals: packEvals(evals), // para abrir a partida depois sem analisar de novo
+    engine: `Stockfish 19 Lite, profundidade ${depth}`,
     time: {
       lowMoves: timed.filter(isLow).length,
       moves: timed.length,

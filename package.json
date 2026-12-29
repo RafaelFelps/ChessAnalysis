@@ -1,7 +1,7 @@
 {
   "name": "chess-analysis",
   "productName": "Análise de Partidas",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Análise de partidas do chess.com e do Lichess com Stockfish",
   "author": "Rafael Felipe da Silva",
   "main": "electron/main.js",
@@ -34,6 +34,7 @@
     "files": [
       "server.js",
       "electron/**",
+      "!electron/splash/**",
       "public/**",
       "package.json",
       "!node_modules/**/*",
@@ -52,6 +53,7 @@
       "node_modules/stockfish19/bin/stockfish-19-single.*",
       "node_modules/stockfish19/bin/stockfish-19-lite-single.*"
     ],
+    "beforePack": "./electron/splash/portable.js",
     "asar": true,
     "compression": "maximum",
     "win": {
@@ -81,7 +83,9 @@
       "artifactName": "AnaliseDePartidas-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "AnaliseDePartidas-Portatil-${version}.${ext}"
+      "artifactName": "AnaliseDePartidas-Portatil-${version}.${ext}",
+      "splashImage": "electron/splash/splash.bmp",
+      "unpackDirName": true
     }
   }
 }
