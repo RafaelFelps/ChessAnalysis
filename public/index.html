@@ -10,6 +10,10 @@
 <body>
   <header class="topbar">
     <button class="brand" id="homeBtn"><img src="/pieces/wN.svg" alt=""> Análise de Partidas</button>
+    <nav class="nav" aria-label="Seções">
+      <button type="button" id="navGames" class="active">Partidas</button>
+      <button type="button" id="navProfile">Perfil</button>
+    </nav>
     <div class="settings">
       <label>Profundidade
         <select id="depthSel">
@@ -116,6 +120,47 @@
       </div>
       <div id="summaryTab" class="tab-body"></div>
       <div id="movesTab" class="tab-body" hidden></div>
+    </section>
+  </main>
+
+  <!-- Tela 4: análise de perfil -->
+  <main id="profileView" class="view" hidden>
+    <section id="pfSetup">
+      <h1 class="pf-title">Análise de perfil</h1>
+      <p class="muted pf-lead">Analisa suas últimas partidas nos ritmos que você escolher e mostra por que você perde, quais erros repete, seu estilo de jogo, um plano de 30 dias e puzzles tirados dos seus próprios erros.</p>
+      <form id="pfForm" class="pf-form">
+        <div class="platforms" id="pfPlatform" role="radiogroup" aria-label="Site">
+          <button type="button" class="platform" data-p="chesscom" role="radio">chess.com</button>
+          <button type="button" class="platform" data-p="lichess" role="radio">Lichess</button>
+        </div>
+        <div class="search">
+          <input id="pfUser" placeholder="Seu nick" autocomplete="off" spellcheck="false" required>
+          <button type="submit" class="primary" id="pfFind">Continuar</button>
+        </div>
+      </form>
+      <p id="pfError" class="error" hidden></p>
+      <div id="pfSaved"></div>
+      <div id="pfOptions" class="pf-card" hidden></div>
+      <div id="pfProgress" class="progress-card" hidden>
+        <div class="pf-progress-row"><span class="muted" id="pfProgressText"></span><button type="button" class="ghost small" id="pfStop">Parar</button></div>
+        <div class="progress"><div id="pfProgressFill"></div></div>
+        <p class="muted small" id="pfProgressNote">Você pode parar quando quiser: as partidas já analisadas ficam salvas e não são refeitas.</p>
+      </div>
+    </section>
+    <section id="pfReport" hidden>
+      <div class="pf-head" id="pfHead"></div>
+      <div class="tabs pf-tabs" id="pfTabs">
+        <button data-tab="losses" class="active">Derrotas</button>
+        <button data-tab="errors">Erros repetidos</button>
+        <button data-tab="style">Estilo de jogo</button>
+        <button data-tab="plan">Plano de 30 dias</button>
+        <button data-tab="puzzles">Puzzles</button>
+      </div>
+      <div id="pfBody"></div>
+      <div id="pfPuzzle" class="analysis" hidden>
+        <section class="pf-board-col"><div class="board" id="pfBoard"></div></section>
+        <section class="side-col" id="pfPuzzleSide"></section>
+      </div>
     </section>
   </main>
 
