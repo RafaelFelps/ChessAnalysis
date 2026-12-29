@@ -149,7 +149,7 @@ function repeatedPositions(digests) {
       losses: list.filter((x) => x.g.outcome === 'loss').length,
       examples: list,
     }))
-    .sort((a, b) => b.count * b.loss + b.losses * 10 - (a.count * a.loss + a.losses * 10))
+    .sort((a, b) => b.count - a.count || b.losses - a.losses || b.loss - a.loss)
     .slice(0, 6);
 }
 
@@ -171,7 +171,7 @@ function repeatedMoves(digests) {
       examples: m.list,
     }))
     .filter((m) => m.games >= 3)
-    .sort((a, b) => b.losses - a.losses || b.games - a.games)
+    .sort((a, b) => b.games - a.games || b.losses - a.losses)
     .slice(0, 6);
 }
 
