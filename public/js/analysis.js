@@ -51,7 +51,7 @@ export function pvToSan(fen, pv, max = 8) {
   return out;
 }
 
-function balance(chess, color) {
+export function balance(chess, color) {
   let s = 0;
   for (const row of chess.board()) {
     for (const sq of row) {
@@ -307,7 +307,7 @@ function accuracyOf(moves) {
   return (mean + harmonicMean(accs)) / 2;
 }
 
-function summarize(game, color) {
+export function summarize(game, color) {
   const moves = game.plies.filter((p) => p.color === color);
   const counts = Object.fromEntries(CLASS_ORDER.map((k) => [k, 0]));
   moves.forEach((p) => counts[p.cls]++);

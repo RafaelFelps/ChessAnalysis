@@ -37,17 +37,17 @@ export class Engine {
 
   // Cria e inicializa o motor; se a versão multi-thread falhar (ex.: navegador sem
   // suporte a workers aninhados), volta automaticamente para a de 1 thread.
-  static async start(kind, multiPv = 2) {
+  static async start(kind, multiPv = 2, hashMb = 64) {
     const engine = new Engine(kind);
     try {
-      await engine.init(multiPv);
+      await engine.init(multiPv, hashMb);
       return engine;
     } catch (err) {
       engine.terminate();
       if (engine.kind !== 'sf19mt') throw err;
       console.warn('Stockfish multi-thread indisponível, usando 1 thread:', err.message);
       const fallback = new Engine('sf19');
-      await fallback.init(multiPv);
+      await fallback.init(multiPv, hashMb);
       return fallback;
     }
   }
@@ -68,7 +68,7 @@ export class Engine {
     });
   }
 
-  async init(multiPv = 2) {
+  async init(multiPv = 2, hashMb = 64) {
     // rejeita se o worker falhar ou não responder a tempo
     let timer;
     const guard = new Promise((_, reject) => {
@@ -81,7 +81,7 @@ export class Engine {
     this.send('uci');
     await Promise.race([ok, guard]);
     this.send(`setoption name MultiPV value ${multiPv}`);
-    this.send('setoption name Hash value 64');
+    this.send(`setoption name Hash value ${hashMb}`);
     if (this.threads > 1) this.send(`setoption name Threads value ${this.threads}`);
     const ready = this.waitFor((l) => l === 'readyok');
     this.send('isready');
