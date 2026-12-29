@@ -6,11 +6,12 @@ import {
 } from './analysis.js';
 import { Board } from './board.js';
 import { buildInsights, describeMove } from './insights.js';
+import {
+  api, lichessApi, normalizeLichess, outcomeFor, openingName, escapeHtml, TIME_CLASS, SITE, LICHESS_SPEED,
+} from './sources.js';
+import { initProfile } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
-const DRAW_RESULTS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient']);
-const TIME_CLASS = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rápida', classical: 'Clássica', daily: 'Diária' };
-const SITE = { chesscom: 'chess.com', lichess: 'Lichess' };
 const PHASE_NAMES = { opening: 'Abertura', middlegame: 'Meio-jogo', endgame: 'Final' };
 const MIN_GAMES = 30;
 
@@ -23,6 +24,8 @@ const state = (window.appState = {
   games: [],
   filter: 'all',
   game: null,
+  fromProfile: false, // a partida aberta veio da aba Perfil (o botão voltar retorna para lá)
+  gameUser: '', // nick do dono da partida aberta
   ply: 0,
   flipped: false,
   engine: null,
@@ -38,31 +41,17 @@ const board = new Board($('board'));
 
 // ---------------- navegação entre telas ----------------
 function show(view) {
-  for (const v of ['searchView', 'gamesView', 'analysisView']) $(v).hidden = v !== view;
+  for (const v of ['searchView', 'gamesView', 'analysisView', 'profileView']) $(v).hidden = v !== view;
+  const onProfile = view === 'profileView' || (view === 'analysisView' && state.fromProfile);
+  $('navGames').classList.toggle('active', !onProfile);
+  $('navProfile').classList.toggle('active', onProfile);
   window.scrollTo(0, 0);
-}
-
-async function api(path) {
-  const r = await fetch('/api/' + path);
-  if (r.status === 404) throw new Error('Usuário não encontrado no chess.com.');
-  if (!r.ok) throw new Error(`Erro ${r.status} ao consultar o chess.com.`);
-  return r.json();
-}
-
-// Lichess: JSON comum ou NDJSON (uma partida por linha) na exportação de partidas
-async function lichessApi(path, ndjson = false) {
-  const r = await fetch('/lichess/' + path);
-  if (r.status === 404) throw new Error('Usuário não encontrado no Lichess.');
-  if (r.status === 429) throw new Error('O Lichess limitou as consultas por um minuto. Tente de novo em instantes.');
-  if (!r.ok) throw new Error(`Erro ${r.status} ao consultar o Lichess.`);
-  if (!ndjson) return r.json();
-  return (await r.text()).split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
 }
 
 // ---------------- escolha do site ----------------
 function setPlatform(p) {
   state.platform = p;
-  document.querySelectorAll('.platform').forEach((b) => {
+  document.querySelectorAll('#platformSel .platform').forEach((b) => {
     b.classList.toggle('active', b.dataset.p === p);
     b.setAttribute('aria-checked', b.dataset.p === p);
   });
@@ -102,9 +91,9 @@ $('searchForm').addEventListener('submit', async (e) => {
 
 function resetGamesView() {
   state.filter = 'all';
-  document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.dataset.f === 'all'));
+  document.querySelectorAll('#filters .chip').forEach((c) => c.classList.toggle('active', c.dataset.f === 'all'));
   // ritmo clássico só existe no Lichess
-  document.querySelector('.chip[data-f="classical"]').hidden = state.platform !== 'lichess';
+  document.querySelector('#filters .chip[data-f="classical"]').hidden = state.platform !== 'lichess';
 }
 
 async function loadPlayer(username) {
@@ -173,48 +162,6 @@ async function loadMoreLichessGames() {
   renderGameList();
 }
 
-const LICHESS_SPEED = { ultraBullet: 'bullet', bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical', correspondence: 'daily' };
-
-// Converte uma partida do Lichess para o mesmo formato das do chess.com usado no resto do app
-function normalizeLichess(g) {
-  if (g.variant !== 'standard' || !g.moves || !g.pgn || ['aborted', 'noStart', 'created', 'started'].includes(g.status)) return null;
-  const isDraw = !g.winner && ['draw', 'stalemate', 'outoftime', 'insufficientMaterialClaim'].includes(g.status);
-  const side = (color) => {
-    const p = g.players[color] || {};
-    const name = p.user ? p.user.name : p.aiLevel ? `Stockfish nível ${p.aiLevel}` : 'Anônimo';
-    return {
-      username: name,
-      rating: p.rating ?? '?',
-      result: g.winner === color ? 'win' : isDraw ? 'agreed' : 'lose',
-    };
-  };
-  const white = side('white');
-  const black = side('black');
-  const winnerName = g.winner ? (g.winner === 'white' ? white : black).username : null;
-  const how = {
-    mate: 'checkmate', resign: 'resignation', outoftime: 'on time', timeout: 'abandonment',
-    stalemate: 'stalemate', draw: 'agreement', insufficientMaterialClaim: 'insufficient material',
-  }[g.status];
-  const termination = winnerName
-    ? `${winnerName} won${how ? ' by ' + how : ''}`
-    : how === 'stalemate' ? 'Game drawn by stalemate' : how === 'insufficient material' ? 'Game drawn by insufficient material' : 'Game drawn';
-  const pa = (c) => g.players[c] && g.players[c].analysis && g.players[c].analysis.accuracy;
-  const acc = { white: pa('white'), black: pa('black') };
-  return {
-    platform: 'lichess',
-    url: 'https://lichess.org/' + g.id,
-    pgn: g.pgn,
-    time_class: LICHESS_SPEED[g.speed] || g.speed,
-    time_control: g.clock ? `${g.clock.initial}+${g.clock.increment}` : `1/${(g.daysPerTurn || 1) * 86400}`,
-    end_time: Math.round((g.lastMoveAt || g.createdAt) / 1000),
-    white,
-    black,
-    openingName: g.opening ? g.opening.name : '',
-    termination,
-    accuracies: acc.white != null || acc.black != null ? acc : null,
-  };
-}
-
 function renderLichessProfile(user) {
   const perfs = user.perfs || {};
   const ratings = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence']
@@ -236,25 +183,6 @@ async function renderProfile(username) {
       ${p.avatar ? `<img src="${p.avatar}" alt="">` : ''}
       <div><h2>${escapeHtml(p.username || username)}</h2><div class="ratings">${ratings}</div></div>`;
   } catch {}
-}
-
-function outcomeFor(g, username) {
-  const me = g.white.username.toLowerCase() === username ? g.white : g.black;
-  if (me.result === 'win') return 'win';
-  if (DRAW_RESULTS.has(me.result)) return 'draw';
-  return 'loss';
-}
-
-function openingName(g) {
-  if (g.openingName != null) return g.openingName;
-  const slug = ((g.eco || '').split('/openings/')[1] || '').split('...')[0];
-  if (!slug) return '';
-  const words = [];
-  for (const w of slug.split('-')) {
-    if (/^\.*\d/.test(w)) break;
-    words.push(w);
-  }
-  return decodeURIComponent(words.join(' '));
 }
 
 function formatTc(tc) {
@@ -298,7 +226,7 @@ $('filters').addEventListener('click', (e) => {
   const b = e.target.closest('.chip');
   if (!b) return;
   state.filter = b.dataset.f;
-  document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === b));
+  document.querySelectorAll('#filters .chip').forEach((c) => c.classList.toggle('active', c === b));
   $('gamesStatus').textContent = '';
   renderGameList();
 });
@@ -336,19 +264,23 @@ function dropEngine() {
 }
 
 // keepView: mantém lance atual, orientação e setas (usado ao reanalisar)
-async function openGame(raw, { keepView = false } = {}) {
+// username/ply/fromProfile: usados pela aba Perfil para abrir a partida de um jogador num lance específico
+async function openGame(raw, { keepView = false, username = state.username, ply = 0, fromProfile = false } = {}) {
   const game = parseGame(raw.pgn);
   game.raw = raw;
   game.timeClass = raw.time_class;
   game.opening = openingName(raw);
-  game.myColor = raw.white.username.toLowerCase() === state.username ? 'w' : 'b';
-  game.outcome = outcomeFor(raw, state.username);
+  game.myColor = raw.white.username.toLowerCase() === username ? 'w' : 'b';
+  game.outcome = outcomeFor(raw, username);
   // o PGN do Lichess só diz "Normal"/"Time forfeit"; usamos a descrição montada a partir do status
   if (raw.termination) game.headers.Termination = raw.termination;
   state.game = game;
+  state.gameUser = username;
   closeLine();
   if (!keepView) {
-    state.ply = 0;
+    state.fromProfile = fromProfile;
+    $('backBtn').textContent = fromProfile ? '← Perfil' : '← Partidas';
+    state.ply = Math.min(ply, game.plies.length);
     state.marks = {};
     state.lines = [];
     state.flipped = game.myColor === 'b';
@@ -415,19 +347,32 @@ function stopAnalysis() {
 function leaveAnalysis() {
   stopAnalysis();
   closeLine();
-  show(state.games.length ? 'gamesView' : 'searchView');
+  show(state.fromProfile ? 'profileView' : state.games.length ? 'gamesView' : 'searchView');
 }
 
 // Refaz a análise da partida aberta com o motor/profundidade selecionados agora
 $('reanalyzeBtn').addEventListener('click', () => {
   if (!state.game) return;
   stopAnalysis();
-  openGame(state.game.raw, { keepView: true });
+  openGame(state.game.raw, { keepView: true, username: state.gameUser });
 });
 $('backBtn').addEventListener('click', leaveAnalysis);
 $('homeBtn').addEventListener('click', () => {
   if (!$('analysisView').hidden) leaveAnalysis();
   show('searchView');
+});
+$('navGames').addEventListener('click', () => {
+  if (!$('analysisView').hidden) leaveAnalysis();
+  show(state.games.length ? 'gamesView' : 'searchView');
+});
+$('navProfile').addEventListener('click', () => {
+  if (!$('analysisView').hidden) leaveAnalysis();
+  profile.open(state.username ? { platform: state.platform, username: state.username } : null);
+  show('profileView');
+});
+const profile = initProfile({
+  openGame: (raw, username, ply) => openGame(raw, { username, ply, fromProfile: true }),
+  animMs: () => Number($('animSel').value),
 });
 
 // ---------------- tabuleiro e navegação ----------------
@@ -1018,10 +963,6 @@ function evalGraph(g) {
       <polygon points="0,100 ${pts} ${n},100" fill="#f2f2f2"/>
       <line x1="0" y1="50" x2="${W}" y2="50" stroke="#888" stroke-width="0.6" vector-effect="non-scaling-stroke" stroke-dasharray="3 3"/>
     </svg>${markers}<span class="cursor" style="left:${(state.ply / W) * 100}%"></span></div>`;
-}
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 // lembra as preferências (motor, profundidade, animação)

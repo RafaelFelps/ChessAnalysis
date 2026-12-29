@@ -56,6 +56,20 @@ Abra http://localhost:5173. No app ou no navegador, escolha o site (chess.com ou
 - Estima o rating de cada jogador pela precisão da partida, partindo do rating real.
 - Botão **Analisar novamente** para refazer a análise com outro motor ou profundidade.
 
+## Análise de perfil
+
+A aba **Perfil** analisa de uma vez as suas últimas 50, 100 ou 300 partidas, só nos ritmos que você marcar (os que você já jogou aparecem com a quantidade de partidas). O relatório tem cinco partes:
+
+- **Derrotas**: por que você perdeu, com cada derrota em uma causa só (no tempo com posição ganha, posição ganha entregue, erro grave em jogo equilibrado, abertura…). Clique numa causa para ver as partidas e abrir a análise no lance decisivo.
+- **Erros repetidos**: os tipos de erro ordenados por quantas derrotas decidiram, o mesmo lance ruim repetido na mesma posição e os lances que mais dão errado.
+- **Estilo de jogo**: ataque, simplificação, ritmo e roque comparados com a média de jogadores do mesmo ritmo, conversão de vantagem, precisão por fase e aberturas.
+- **Plano de 30 dias**: três focos escolhidos pelo que mais custou partidas, com tarefas e um puzzle por dia. O que você marca fica salvo.
+- **Puzzles**: até 30 posições em que você errou, conferidas com busca mais funda para ter resposta clara.
+
+Critérios: posição ganha é 75% ou mais de chance de vitória; erro grave é perder 10 pontos ou mais; lance decisivo é o último erro grave cometido quando ainda havia 40% ou mais de chance.
+
+A análise usa vários Stockfish 19 Lite em paralelo. As partidas analisadas ficam salvas neste computador, então dá para parar e continuar, e a análise seguinte só avalia as partidas novas. A média de estilo foi calculada com partidas da [base pública do Lichess](https://database.lichess.org/) (CC0).
+
 ## Como os lances são classificados
 
 A avaliação do motor é convertida em chance de vitória (0–100%). A perda de chance causada pelo lance define a classe:
