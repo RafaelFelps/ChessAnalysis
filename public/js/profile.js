@@ -226,16 +226,43 @@ export function initProfile({ openGame, animMs }) {
       : '';
   }
 
+  // Apagar só no segundo clique, para não perder o plano por engano; sem confirmar, o botão volta ao normal
+  function confirmed(btn) {
+    if (btn.dataset.sure) return true;
+    const label = btn.textContent;
+    btn.dataset.sure = '1';
+    btn.textContent = 'Confirmar exclusão';
+    btn.classList.add('danger');
+    setTimeout(() => {
+      delete btn.dataset.sure;
+      btn.textContent = label;
+      btn.classList.remove('danger');
+    }, 4000);
+    return false;
+  }
+
+  // Apaga o relatório (com plano e puzzles) e as avaliações que nenhum outro relatório usa
+  async function removeReport(id) {
+    const all = await dbAll('reports');
+    const used = new Set(all.filter((r) => r.id !== id).flatMap((r) => r.digestKeys));
+    const mine = all.find((r) => r.id === id)?.digestKeys || [];
+    await dbDelete('reports', id);
+    for (const key of mine) if (!used.has(key)) await dbDelete('digests', key);
+    if (current?.saved.id === id) {
+      current = null;
+      puzzle = null;
+    }
+  }
+
   $('pfSaved').addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {
-      // apaga no segundo clique, para não perder o plano por engano
-      if (!del.dataset.sure) {
-        del.dataset.sure = '1';
-        del.textContent = 'Confirmar';
-        return;
+      if (!confirmed(del)) return;
+      try {
+        await removeReport(del.dataset.del);
+      } catch (err) {
+        showError('Não foi possível apagar a análise: ' + err.message);
       }
-      await dbDelete('reports', del.dataset.del);
       return renderSaved();
     }
     const open = e.target.closest('[data-open]');
@@ -265,10 +292,21 @@ export function initProfile({ openGame, animMs }) {
       <div class="pf-head-row">
         <div><h2>${escapeHtml(saved.username)} <span class="muted small">· ${SITE[saved.platform]} · ${classNames(saved.classes)}</span></h2>
         <p class="muted small">${fmtDate(r.from)} a ${fmtDate(r.to)}${saved.failed ? ` · ${saved.failed} partida(s) não puderam ser lidas` : ''}</p></div>
-        <button type="button" class="ghost small" id="pfNew">Nova análise</button>
+        <div class="pf-head-actions"><button type="button" class="ghost small" id="pfNew">Nova análise</button>
+        <button type="button" class="ghost small" id="pfDelete" title="Apaga este relatório, o plano de 30 dias e o progresso dos puzzles">Apagar análise</button></div>
       </div>
       <div class="pf-stats">${stat(r.games, r.games === 1 ? 'partida' : 'partidas')}${stat(r.wins, r.wins === 1 ? 'vitória' : 'vitórias')}${stat(r.losses, r.losses === 1 ? 'derrota' : 'derrotas')}${stat(r.draws, r.draws === 1 ? 'empate' : 'empates')}${stat(r.accuracy == null ? '—' : r.accuracy.toFixed(1), 'precisão média')}</div>`;
     $('pfNew').onclick = showSetup;
+    $('pfDelete').onclick = async (e) => {
+      if (!confirmed(e.target)) return;
+      try {
+        await removeReport(saved.id);
+        showError('');
+      } catch (err) {
+        showError('Não foi possível apagar a análise: ' + err.message);
+      }
+      showSetup();
+    };
     renderTab();
     window.scrollTo(0, 0);
   }

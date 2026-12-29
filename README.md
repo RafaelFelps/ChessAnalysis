@@ -63,7 +63,7 @@ A aba **Perfil** analisa de uma vez as suas últimas 50, 100 ou 300 partidas, s�
 - **Derrotas**: por que você perdeu, com cada derrota em uma causa só (no tempo com posição ganha, posição ganha entregue, erro grave em jogo equilibrado, abertura…). Clique numa causa para ver as partidas e abrir a análise no lance decisivo.
 - **Erros repetidos**: os tipos de erro ordenados por quantas derrotas decidiram, o mesmo lance ruim repetido na mesma posição e os lances que mais dão errado.
 - **Estilo de jogo**: ataque, simplificação, ritmo e roque comparados com a média de jogadores do mesmo ritmo, conversão de vantagem, precisão por fase e aberturas.
-- **Plano de 30 dias**: três focos escolhidos pelo que mais custou partidas, com tarefas e um puzzle por dia. O que você marca fica salvo.
+- **Plano de 30 dias**: três focos escolhidos pelo que mais custou partidas, com tarefas e um puzzle por dia. O que você marca fica salvo. **Apagar análise** (no relatório ou em "Análises salvas") remove o relatório, o plano e o progresso dos puzzles.
 - **Puzzles**: até 30 posições em que você errou, conferidas com busca mais funda para ter resposta clara.
 
 Critérios: posição ganha é 75% ou mais de chance de vitória; erro grave é perder 10 pontos ou mais; lance decisivo é o último erro grave cometido quando ainda havia 40% ou mais de chance.

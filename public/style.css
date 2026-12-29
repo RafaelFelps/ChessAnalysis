@@ -431,3 +431,5 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 @media (min-width: 901px) {
   #pfPuzzle { grid-template-columns: min(600px, max(320px, calc(100vh - 310px))) minmax(0, 1fr); }
 }
+.pf-head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.ghost.danger { background: #7a2f2c; border-color: var(--loss); color: #fff; }
