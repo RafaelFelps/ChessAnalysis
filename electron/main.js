@@ -9,8 +9,10 @@ const { registerUpdater } = require('./updater.js');
 const APP_PORT = 51730;
 const HOST = '127.0.0.1';
 
-// Uma única instância: abrir de novo só traz a janela existente para frente
-if (!app.requestSingleInstanceLock()) app.quit();
+// Uma única instância: abrir de novo só traz a janela existente para frente.
+// app.quit() não interrompe este arquivo, por isso o início fica condicionado a ter a trava.
+const firstInstance = app.requestSingleInstanceLock();
+if (!firstInstance) app.quit();
 
 let win = null;
 
@@ -69,7 +71,7 @@ app.on('second-instance', () => {
   win.focus();
 });
 
-app.whenReady().then(() => {
+if (firstInstance) app.whenReady().then(() => {
   registerUpdater();
   return createWindow().catch((e) => {
     dialog.showErrorBox('Não foi possível iniciar', String(e && e.message ? e.message : e));

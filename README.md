@@ -6,7 +6,7 @@ Ferramenta local para analisar suas partidas do chess.com ou do Lichess lance a 
 
 ### App para Windows
 
-Instale com `AnaliseDePartidas-Setup-<versão>.exe` (cria atalho na área de trabalho e no menu Iniciar) ou use `AnaliseDePartidas-Portatil-<versão>.exe`, que roda sem instalar. Os dois ficam na pasta `dist/` depois de gerar o build.
+Instale com `AnaliseDePartidas-Setup-<versão>.exe` (cria atalho na área de trabalho e no menu Iniciar) ou use `AnaliseDePartidas-Portatil-<versão>.exe`, que roda sem instalar. O portátil se descompacta a cada abertura e leva uns 20 segundos para mostrar a janela; enquanto isso aparece um aviso na tela. Os dois ficam na pasta `dist/` depois de gerar o build.
 
 > O executável não é assinado, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
 

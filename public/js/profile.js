@@ -173,7 +173,7 @@ export function initProfile({ openGame, animMs }) {
       const old = await dbGet('reports', id);
       const saved = {
         id, platform: site, username: name, classes, depth, createdAt: Date.now(), failed,
-        digestKeys: ok.map((g) => digestKey(g, name, depth)),
+        digestKeys: digests.filter(Boolean).map((g) => digestKey(g, name, depth)),
         summary: { games: report.games, losses: report.losses },
         puzzles,
         plan: buildPlan(report.focuses, puzzles),
@@ -270,7 +270,7 @@ export function initProfile({ openGame, animMs }) {
     showError('');
     try {
       const saved = await dbGet('reports', open.dataset.open);
-      const digests = (await Promise.all(saved.digestKeys.map((k) => dbGet('digests', k)))).filter(Boolean);
+      const digests = (await Promise.all(saved.digestKeys.map((k) => dbGet('digests', k)))).filter((g) => g && g.moves > 0);
       if (!digests.length) throw new Error('Os dados dessa análise não estão mais salvos. Rode a análise de novo.');
       current = { saved, digests, report: buildReport(digests) };
       tab = 'losses';

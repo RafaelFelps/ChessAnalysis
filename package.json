@@ -34,6 +34,7 @@
     "files": [
       "server.js",
       "electron/**",
+      "!electron/splash.bmp",
       "public/**",
       "package.json",
       "!node_modules/**/*",
@@ -81,7 +82,9 @@
       "artifactName": "AnaliseDePartidas-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "AnaliseDePartidas-Portatil-${version}.${ext}"
+      "artifactName": "AnaliseDePartidas-Portatil-${version}.${ext}",
+      "splashImage": "electron/splash.bmp",
+      "unpackDirName": true
     }
   }
 }
