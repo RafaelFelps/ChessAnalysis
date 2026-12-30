@@ -47,7 +47,8 @@ function replaceOnce(text, from, to) {
   return text.replace(from, () => to);
 }
 
-module.exports = async function beforePack() {
+module.exports = async function beforePack(context) {
+  if (context.electronPlatformName !== 'win32') return;
   const original = `${TEMPLATE}.original`;
   if (!fs.existsSync(original)) fs.copyFileSync(TEMPLATE, original);
   let text = fs.readFileSync(original, 'utf8').replace(/\r\n/g, '\n');

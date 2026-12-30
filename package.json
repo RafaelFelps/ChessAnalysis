@@ -1,14 +1,17 @@
 {
   "name": "chess-analysis",
   "productName": "Análise de Partidas",
-  "version": "1.4.4",
+  "version": "1.5.0",
   "description": "Análise de partidas do chess.com e do Lichess com Stockfish",
   "author": "Rafael Felipe da Silva",
+  "homepage": "https://github.com/RafaelFelps/ChessAnalysis",
   "main": "electron/main.js",
+  "desktopName": "analise-de-partidas.desktop",
   "scripts": {
     "start": "node server.js",
     "app": "electron .",
-    "dist": "electron-builder --win"
+    "dist": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
   },
   "keywords": [],
   "license": "ISC",
@@ -86,6 +89,37 @@
       "artifactName": "AnaliseDePartidas-Portatil-${version}.${ext}",
       "splashImage": "electron/splash/splash.bmp",
       "unpackDirName": true
+    },
+    "linux": {
+      "icon": "electron/icon.png",
+      "category": "Game",
+      "syncDesktopName": true,
+      "synopsis": "Análise de partidas de xadrez com Stockfish",
+      "maintainer": "Rafael Felipe da Silva <48489919+RafaelFelps@users.noreply.github.com>",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "appImage": {
+      "artifactName": "AnaliseDePartidas-Linux-${version}.${ext}"
+    },
+    "deb": {
+      "packageName": "analise-de-partidas",
+      "artifactName": "AnaliseDePartidas-Linux-${version}.${ext}"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
     }
   }
 }

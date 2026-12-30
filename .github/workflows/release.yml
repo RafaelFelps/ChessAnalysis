@@ -1,4 +1,4 @@
-# Gera o instalador do Windows e publica numa Release do GitHub quando a versão do package.json muda na main.
+# Gera os executáveis do Windows e do Linux e publica numa Release do GitHub quando a versão do package.json muda na main.
 # O botão "Verificar atualizações" do app busca o instalador da Release mais recente.
 name: Release
 
@@ -9,17 +9,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      exists: ${{ steps.version.outputs.exists }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Confere se a versão já foi publicada
         id: version
-        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -32,27 +34,60 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+  build:
+    needs: version
+    if: needs.version.outputs.exists == 'false'
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
-        if: steps.version.outputs.exists == 'false'
         with:
           node-version: 22
           cache: npm
 
-      - if: steps.version.outputs.exists == 'false'
-        run: npm ci
+      - run: npm ci
 
       - name: Gera os executáveis
-        if: steps.version.outputs.exists == 'false'
-        run: npx electron-builder --win --publish never
+        run: npx electron-builder --${{ matrix.platform }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: |
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  # Só publica com os dois sistemas prontos, para a Release nunca sair incompleta
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publica a Release
-        if: steps.version.outputs.exists == 'false'
-        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
-          gh release create "$TAG" dist/*.exe \
+          gh release create "$TAG" dist/* \
             --target "$GITHUB_SHA" \
             --title "Análise de Partidas $TAG" \
             --generate-notes

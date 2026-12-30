@@ -10,16 +10,42 @@ Instale com `AnaliseDePartidas-Setup-<versão>.exe` (cria atalho na área de tra
 
 > O executável não é assinado, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
 
-Para gerar os executáveis:
+### App para Linux
+
+Dois arquivos para computadores de 64 bits (x86_64), na [Release mais recente](https://github.com/RafaelFelps/ChessAnalysis/releases/latest):
+
+- `AnaliseDePartidas-Linux-<versão>.AppImage`: roda sem instalar, em qualquer distribuição. Dê permissão de execução e abra:
+
+  ```bash
+  chmod +x AnaliseDePartidas-Linux-*.AppImage
+  ./AnaliseDePartidas-Linux-*.AppImage
+  ```
+
+- `AnaliseDePartidas-Linux-<versão>.deb`: instala no Ubuntu, Debian, Mint e derivados, com atalho no menu de aplicativos:
+
+  ```bash
+  sudo apt install ./AnaliseDePartidas-Linux-*.deb
+  ```
+
+### Gerar os executáveis
+
+No Windows:
 
 ```bash
 npm.cmd install
 npm.cmd run dist
 ```
 
+No Linux:
+
+```bash
+npm install
+npm run dist:linux
+```
+
 #### Atualizações
 
-Na página inicial do app há o botão **Verificar atualizações**. Ele compara a versão instalada com a última Release do GitHub e, se houver uma nova, baixa o instalador e o executa em modo silencioso; o app fecha e abre de novo já atualizado. Na versão portátil o botão abre a página da Release no navegador.
+Na página inicial do app há o botão **Verificar atualizações**. Ele compara a versão instalada com a última Release do GitHub e, se houver uma nova, baixa o instalador e o executa em modo silencioso; o app fecha e abre de novo já atualizado. Na versão portátil e no Linux o botão abre a página da Release no navegador.
 
 Para publicar uma versão nova:
 
