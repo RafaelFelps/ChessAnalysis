@@ -5,53 +5,49 @@ use super::components::{
     button::*,
     icons::{Check, X},
 };
+use super::state::{Open, State, Status};
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Progress {
-    Queued,
-    Running(u32),
-    /// Pronta e ainda não vista
-    Ready,
-    Seen,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub struct GameTab {
-    pub opponent: &'static str,
-    pub progress: Progress,
-}
-
-/// `active`: a aba na tela, se a tela for a de uma partida
-#[component]
-pub fn GameTabs(tabs: Vec<GameTab>, active: Option<usize>, onopen: EventHandler<usize>, onclose: EventHandler<usize>) -> Element {
-    if tabs.is_empty() {
-        return rsx! {};
+/// Andamento em poucas palavras: "carregando", "64%", "parada" ou nada, se já terminou
+pub fn short_status(open: Open) -> String {
+    match &*open.status.read() {
+        Status::Loading => "carregando".into(),
+        Status::Running { done, total, .. } => format!("{}%", done * 100 / total),
+        Status::Done { .. } => String::new(),
+        Status::Stopped(_) => "parada".into(),
     }
+}
+
+#[component]
+pub fn GameTabs() -> Element {
+    let state = use_context::<State>();
+    let current = state.current();
+    let tabs = state.tabs.read();
     rsx! {
         nav { class: "border-b bg-[#171614]", "aria-label": "Partidas abertas",
             div { class: "mx-auto flex max-w-[1240px] gap-1 px-4 pt-1.5",
-                for (i, tab) in tabs.into_iter().enumerate() {
+                for (i, tab) in tabs.iter().copied().enumerate() {
                     {
-                        let on = active == Some(i);
-                        let (status, title) = match tab.progress {
-                            Progress::Queued => ("na fila".to_string(), "Na fila para analisar"),
-                            Progress::Running(pct) => (format!("{pct}%"), "Analisando"),
-                            Progress::Ready => (String::new(), "Análise pronta"),
-                            Progress::Seen => (String::new(), "Analisada"),
+                        let on = current == Some(tab);
+                        let status = short_status(tab);
+                        let opponent = tab.opponent();
+                        let (ready, pct) = match &*tab.status.read() {
+                            Status::Done { seen, .. } => (!seen, None),
+                            Status::Running { done, total, .. } => (false, Some(done * 100 / total)),
+                            _ => (false, None),
                         };
                         rsx! {
                             div {
-                                key: "{tab.opponent}",
+                                key: "{tab.raw.read().url}",
                                 class: "group relative -mb-px flex min-w-0 max-w-[230px] flex-1 items-center rounded-t-lg border border-b-0 text-[13px] transition-colors",
                                 class: if on { "border-border bg-background" } else { "border-transparent bg-white/5 hover:bg-white/10" },
                                 Button {
                                     class: "h-9 min-w-0 flex-1 justify-start rounded-none pr-1 pl-3 text-[13px] hover:bg-transparent active:scale-100 dark:hover:bg-transparent",
                                     variant: ButtonVariant::Ghost,
-                                    title: "{title}: vs {tab.opponent}",
+                                    title: if ready { "Análise pronta: vs {opponent}" } else { "vs {opponent}" },
                                     aria_pressed: on,
-                                    onclick: move |_| onopen.call(i),
-                                    if tab.progress == Progress::Ready { Check { class: "size-4 text-primary" } }
-                                    span { class: if on { "truncate" } else { "truncate text-muted-foreground" }, "vs {tab.opponent}" }
+                                    onclick: move |_| state.show_tab(i),
+                                    if ready { Check { class: "size-4 text-primary" } }
+                                    span { class: if on { "truncate" } else { "truncate text-muted-foreground" }, "vs {opponent}" }
                                     if !status.is_empty() { b { class: "ml-auto text-primary tabular-nums", "{status}" } }
                                 }
                                 Button {
@@ -59,11 +55,11 @@ pub fn GameTabs(tabs: Vec<GameTab>, active: Option<usize>, onopen: EventHandler<
                                     variant: ButtonVariant::Ghost,
                                     size: ButtonSize::Icon,
                                     title: "Fechar",
-                                    aria_label: "Fechar a partida contra {tab.opponent}",
-                                    onclick: move |_| onclose.call(i),
+                                    aria_label: "Fechar a partida contra {opponent}",
+                                    onclick: move |_| state.close(i),
                                     X { class: "size-3.5" }
                                 }
-                                if let Progress::Running(pct) = tab.progress {
+                                if let Some(pct) = pct {
                                     div { class: "absolute bottom-0 left-0 h-[3px] bg-primary", style: "width:{pct}%" }
                                 }
                             }

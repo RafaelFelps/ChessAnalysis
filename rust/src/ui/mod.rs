@@ -8,20 +8,28 @@ mod profile;
 mod review;
 mod sample;
 mod search;
+mod state;
 
 use chrono::{Datelike, Local, TimeZone};
 use dioxus::desktop::{Config, LogicalSize, WindowBuilder, use_asset_handler, wry::http::Response};
 use dioxus::prelude::*;
 use shakmaty::Color;
 
-use crate::analysis::Class;
+use crate::{analysis::Class, sources::Site, store::data_dir};
 use components::{button::*, select::*};
-use game_tabs::{GameTab, GameTabs, Progress};
+use game_tabs::GameTabs;
+use state::{State, set_pref};
+
+pub use dioxus::desktop::wry::webview_version;
+
+pub const TITLE: &str = "Análise de Partidas";
 
 pub fn launch() {
-    let window = WindowBuilder::new().with_title("Análise de Partidas").with_inner_size(LogicalSize::new(1400.0, 900.0));
+    let window = WindowBuilder::new().with_title(TITLE).with_inner_size(LogicalSize::new(1400.0, 900.0));
     let style = format!("<style>{}</style>", include_str!("../../assets/app.css"));
-    LaunchBuilder::desktop().with_cfg(Config::new().with_window(window).with_custom_head(style).with_menu(None)).launch(App);
+    LaunchBuilder::desktop()
+        .with_cfg(Config::new().with_window(window).with_custom_head(style).with_menu(None).with_data_directory(data_dir().join("janela")))
+        .launch(App);
 }
 
 fn piece_svg(name: &str) -> Option<&'static [u8]> {
@@ -38,16 +46,14 @@ enum Screen {
     Profile,
 }
 
-/// Tela inicial pela variável de ambiente TELA, para as imagens de aprovação. Sai na fase 4.
-fn first_screen() -> Screen {
-    match std::env::var("TELA").as_deref() {
-        Ok("lista") => Screen::Games,
-        Ok("partida") => Screen::Review,
-        Ok("perfil") => Screen::ProfileSetup,
-        Ok("relatorio") => Screen::Profile,
-        _ => Screen::Search,
-    }
-}
+/// Teclas da tela da partida. Campos de texto e listas de opções continuam com as deles.
+const KEYS: &str = "document.addEventListener('keydown', (e) => {
+  if (!document.getElementById('review') || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input, [data-name=Select]')) return;
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape', 'f', 'F'].includes(e.key)) return;
+  e.preventDefault();
+  dioxus.send(e.key);
+});
+await new Promise(() => {});";
 
 #[component]
 fn App() -> Element {
@@ -59,14 +65,16 @@ fn App() -> Element {
         });
     });
     let data = use_context_provider(sample::load);
-    let mut screen = use_signal(first_screen);
-    // shortcut: abas de exemplo, todas mostram a mesma partida; a fila de verdade entra com o motor
-    let mut tabs = use_signal(|| {
-        [("Adversario2", Progress::Running(64)), ("Adversario5", Progress::Queued), ("Adversario4", Progress::Ready)]
-            .map(|(opponent, progress)| GameTab { opponent, progress })
-            .to_vec()
+    let state = use_context_provider(State::new);
+    let mut screen = state.screen;
+    use_future(move || async move {
+        let mut keys = document::eval(KEYS);
+        while let Ok(key) = keys.recv::<String>().await {
+            if let Some(open) = state.current() {
+                open.key(&key);
+            }
+        }
     });
-    let mut active = use_signal(|| 2usize);
     let tab = |on: bool| if on { ButtonVariant::Secondary } else { ButtonVariant::Ghost };
     let on_profile = matches!(screen(), Screen::ProfileSetup | Screen::Profile);
 
@@ -78,42 +86,25 @@ fn App() -> Element {
                     "Análise de Partidas"
                 }
                 nav { class: "mr-auto flex gap-1", "aria-label": "Seções",
-                    Button { variant: tab(!on_profile), aria_pressed: !on_profile, onclick: move |_| screen.set(Screen::Games), "Partidas" }
+                    Button { variant: tab(!on_profile), aria_pressed: !on_profile, onclick: move |_| state.show_games(), "Partidas" }
                     Button { variant: tab(on_profile), aria_pressed: on_profile, onclick: move |_| screen.set(Screen::ProfileSetup), "Perfil" }
                 }
-                Setting { label: "Profundidade", value: "Rápida (12)", options: &["Rápida (12)", "Normal (16)", "Profunda (20)"] }
-                Setting { label: "Animação", value: "Normal", options: &["Desligada", "Rápida", "Normal", "Lenta", "Muito lenta"] }
+                Setting { label: "Profundidade", name: "depth", value: state.depth, options: DEPTHS }
+                Setting { label: "Animação", name: "anim", value: state.animation, options: ANIMATIONS }
             }
-            if tabs.read().is_empty() { div { class: "border-b" } }
-            GameTabs {
-                tabs: tabs(),
-                active: (screen() == Screen::Review).then_some(active()),
-                onopen: move |i: usize| {
-                    active.set(i);
-                    if tabs.read()[i].progress == Progress::Ready { tabs.write()[i].progress = Progress::Seen; }
-                    screen.set(Screen::Review);
-                },
-                onclose: move |i: usize| {
-                    tabs.write().remove(i);
-                    // fechar a aba que está na tela volta para a lista; fechar outra não muda a tela
-                    if screen() == Screen::Review && i == active() { screen.set(Screen::Games); }
-                    if i < active() { active -= 1; }
-                },
-            }
+            GameTabs {}
             main { class: "mx-auto max-w-[1240px] px-4 pt-6 pb-12",
                 match screen() {
-                    Screen::Search => rsx! { search::Search { onsearch: move |()| screen.set(Screen::Games) } },
-                    Screen::Games => rsx! {
-                        games::Games { player: data.player.clone(), games: data.games.clone(), onopen: move |_| screen.set(Screen::Review) }
-                    },
-                    Screen::Review => rsx! { review::Review { onback: move |()| screen.set(Screen::Games) } },
+                    Screen::Search => rsx! { search::Search {} },
+                    Screen::Games => rsx! { games::Games {} },
+                    Screen::Review => rsx! { if let Some(open) = state.current() { review::Review { key: "{open.raw.read().url}{open.user}", open } } },
                     Screen::ProfileSetup => rsx! { profile::Setup { onopen: move |()| screen.set(Screen::Profile) } },
                     Screen::Profile => rsx! {
                         profile::ProfileReport {
                             report: data.report.clone(),
                             saved: data.saved.clone(),
                             onnew: move |()| screen.set(Screen::ProfileSetup),
-                            onopen: move |_| screen.set(Screen::Review),
+                            onopen: |_| {}, // as partidas do exemplo não existem nos sites
                         }
                     },
                 }
@@ -122,16 +113,30 @@ fn App() -> Element {
     }
 }
 
+const DEPTHS: &[(&str, u32)] = &[("Rápida (12)", 12), ("Normal (16)", 16), ("Profunda (20)", 20)];
+/// Duração em milissegundos
+const ANIMATIONS: &[(&str, u32)] = &[("Desligada", 0), ("Rápida", 120), ("Normal", 220), ("Lenta", 400), ("Muito lenta", 700)];
+
+/// Escolha guardada entre uma abertura e outra. `name`: a chave nas preferências
 #[component]
-fn Setting(label: &'static str, value: &'static str, options: &'static [&'static str]) -> Element {
+fn Setting(label: &'static str, name: &'static str, value: Signal<u32>, options: &'static [(&'static str, u32)]) -> Element {
+    let chosen = options.iter().find(|o| o.1 == *value.peek()).map(|o| o.0.to_string());
     rsx! {
         div { class: "flex items-center gap-2 text-[13px] text-muted-foreground",
             "{label}"
-            Select { class: "w-36", default_value: value,
+            Select {
+                class: "w-36",
+                default_value: chosen,
+                on_change: move |text: Option<String>| {
+                    if let Some((_, v)) = options.iter().find(|o| Some(o.0) == text.as_deref()) {
+                        value.set(*v);
+                        set_pref(name, v);
+                    }
+                },
                 SelectTrigger { class: "h-8 bg-secondary", SelectValue {} }
                 SelectContent {
                     SelectGroup { aria_label: label,
-                        for o in options { SelectOption { key: "{o}", value: *o, "{o}" } }
+                        for (o, _) in options { SelectOption { key: "{o}", value: *o, "{o}" } }
                     }
                 }
             }
@@ -173,19 +178,18 @@ fn Pill(active: bool, onclick: EventHandler<MouseEvent>, children: Element) -> E
 }
 
 #[component]
-fn SiteChoice() -> Element {
-    let mut site = use_signal(|| 0);
+fn SiteChoice(site: Signal<Site>) -> Element {
     rsx! {
         div { class: "inline-flex gap-0.5 rounded-full border bg-card p-1", role: "group", "aria-label": "Site",
-            for (i, name) in ["chess.com", "Lichess"].into_iter().enumerate() {
+            for s in Site::ALL {
                 Button {
-                    key: "{name}",
+                    key: "{s.name()}",
                     class: "rounded-full px-4",
                     size: ButtonSize::Sm,
-                    variant: if site() == i { ButtonVariant::Default } else { ButtonVariant::Ghost },
-                    aria_pressed: site() == i,
-                    onclick: move |_| site.set(i),
-                    "{name}"
+                    variant: if site() == s { ButtonVariant::Default } else { ButtonVariant::Ghost },
+                    aria_pressed: site() == s,
+                    onclick: move |_| site.set(s),
+                    {s.name()}
                 }
             }
         }
@@ -219,7 +223,7 @@ fn PhaseBar(label: &'static str, pct: f64, value: String, #[props(default = "var
 }
 
 fn site_name(platform: &str) -> &'static str {
-    if platform == "lichess" { "Lichess" } else { "chess.com" }
+    if platform == Site::Lichess.key() { Site::Lichess.name() } else { Site::ChessCom.name() }
 }
 
 fn time_class(key: &str) -> &str {

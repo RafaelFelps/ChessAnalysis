@@ -30,17 +30,17 @@ impl ButtonVariant {
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
         match self {
-            Self::Default => "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+            Self::Default => "bg-primary text-primary-foreground shadow-xs hover:bg-primary/75",
             Self::Destructive => {
                 "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60"
             }
             Self::Warning => "bg-warning text-warning-foreground hover:bg-warning/90",
             Self::Success => "bg-success text-success-foreground hover:bg-success/90",
             Self::Outline => {
-                "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/5"
+                "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-accent"
             }
-            Self::Secondary => "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
-            Self::Ghost => "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+            Self::Secondary => "bg-secondary text-secondary-foreground shadow-xs hover:bg-[#48453f]",
+            Self::Ghost => "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent",
             Self::Link => "text-primary underline-offset-4 hover:underline",
         }
     }

@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
-use shakmaty::{Chess, Color, File, Move, Position, Rank, Role, Square};
+use shakmaty::{Board as Pieces, Chess, Color, File, Move, Position, Rank, Role, Square};
+use std::{cell::RefCell, rc::Rc};
 
 use super::ClassIcon;
 use crate::analysis::Class;
@@ -27,6 +28,27 @@ fn xy(sq: Square, flipped: bool) -> (u32, u32) {
     if flipped { (7 - f, r) } else { (f, 7 - r) }
 }
 
+/// Peças que mudaram de casa entre duas posições, como (de, para)
+fn moved(prev: &Pieces, next: &Pieces) -> Vec<(Square, Square)> {
+    let changed: Vec<Square> = Square::ALL.into_iter().filter(|s| prev.piece_at(*s) != next.piece_at(*s)).collect();
+    let mut moves: Vec<(Square, Square)> = vec![];
+    for &to in &changed {
+        let Some(piece) = next.piece_at(to) else { continue };
+        let from = changed.iter().copied().filter(|f| prev.piece_at(*f) == Some(piece) && moves.iter().all(|m| m.0 != *f));
+        moves.extend(from.min_by_key(|f| f.distance(to)).map(|from| (from, to)));
+    }
+    moves
+}
+
+/// A última posição desenhada e as peças que deslizam até a atual
+#[derive(Default)]
+struct Slide {
+    pos: Option<Pieces>,
+    moves: Vec<(Square, Square)>,
+    /// Alterna entre dois nomes de animação: repetir o mesmo nome não a reinicia
+    odd: bool,
+}
+
 /// Tabuleiro. Com `onmove`, aceita cliques, e só destinos legais.
 #[component]
 pub fn Board(
@@ -35,6 +57,7 @@ pub fn Board(
     #[props(default)] last: Option<(Square, Square)>,
     #[props(default)] arrows: Vec<Arrow>,
     #[props(default)] badge: Option<(Square, Class)>,
+    #[props(default)] animation: u32,
     onmove: Option<EventHandler<Move>>,
 ) -> Element {
     let mut selected = use_signal(|| None::<Square>);
@@ -42,6 +65,15 @@ pub fn Board(
         (Some(_), Some(from)) => pos.legal_moves().into_iter().filter(|m| m.from() == Some(from)).collect(),
         _ => vec![],
     };
+    let slide = use_hook(|| Rc::new(RefCell::new(Slide::default())));
+    let mut slide = slide.borrow_mut();
+    if slide.pos.as_ref() != Some(pos.board()) {
+        let moves = slide.pos.as_ref().map_or(vec![], |prev| moved(prev, pos.board()));
+        // saltos grandes de posição não animam
+        slide.moves = if animation > 0 && moves.len() <= 3 { moves } else { vec![] };
+        slide.odd = !slide.odd;
+        slide.pos = Some(pos.board().clone());
+    }
     let mut squares: Vec<Square> = Rank::ALL.into_iter().rev().flat_map(|r| File::ALL.map(|f| Square::from_coords(f, r))).collect();
     if flipped {
         squares.reverse();
@@ -59,6 +91,13 @@ pub fn Board(
                         let mut class = String::from(if sq.is_light() { "sq light" } else { "sq" });
                         if last.is_some_and(|(a, b)| a == sq || b == sq) { class += " hl" }
                         if selected() == Some(sq) { class += " sel" }
+                        let slide_from = slide.moves.iter().find(|m| m.1 == sq).map(|m| {
+                            let (fx, fy) = xy(m.0, flipped);
+                            let offset = |a: u32, b: u32| (i64::from(a) - i64::from(b)) * 100;
+                            let name = if slide.odd { "slide-a" } else { "slide-b" };
+                            format!("--dx:{}%;--dy:{}%;animation:{name} {animation}ms cubic-bezier(.25,.8,.35,1)", offset(fx, x), offset(fy, y))
+                        });
+                        if slide_from.is_some() { class += " moving" }
                         rsx! {
                             button {
                                 key: "{sq}",
@@ -77,7 +116,7 @@ pub fn Board(
                                 if x == 0 { span { class: "coord rank", {sq.rank().char().to_string()} } }
                                 if y == 7 { span { class: "coord file", {sq.file().char().to_string()} } }
                                 if let Some(p) = piece {
-                                    img { src: piece_src(p.color, p.role), alt: "", draggable: false }
+                                    img { src: piece_src(p.color, p.role), alt: "", draggable: false, style: slide_from }
                                 }
                                 if target.is_some() { span { class: if piece.is_some() { "hint capture" } else { "hint" } } }
                             }
@@ -128,4 +167,25 @@ pub fn piece_src(color: Color, role: Role) -> String {
 /// Casa de destino do rei no roque (a shakmaty usa a casa da torre).
 fn target_of(m: &Move) -> Square {
     m.castling_side().map_or(m.to(), |side| Square::from_coords(side.king_to_file(), m.to().rank()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shakmaty::uci::UciMove;
+
+    #[test]
+    fn pecas_que_deslizam() {
+        let mut pos = Chess::default();
+        for uci in ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"] {
+            let m = uci.parse::<UciMove>().unwrap().to_move(&pos).unwrap();
+            pos.play_unchecked(m);
+        }
+        let before = pos.board().clone();
+        let castle = "e1g1".parse::<UciMove>().unwrap().to_move(&pos).unwrap();
+        pos.play_unchecked(castle);
+        assert_eq!(moved(&before, pos.board()), [(Square::H1, Square::F1), (Square::E1, Square::G1)]);
+        assert_eq!(moved(pos.board(), &before).len(), 2);
+        assert!(moved(&before, &before).is_empty());
+    }
 }

@@ -152,7 +152,7 @@ fn VariationRow(line: Variation, at: Signal<At>, ondelete: EventHandler<()>) -> 
                 button {
                     r#type: "button",
                     class: if at() == At::Line(i + 1) { "inline-flex cursor-pointer items-center gap-0.5 rounded bg-[#45433e] px-1 py-0.5 font-semibold shadow-[inset_0_-2px_0_var(--primary)]" }
-                        else { "inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 font-semibold hover:bg-white/10" },
+                        else { "inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 font-semibold transition-colors hover:bg-white/10" },
                     "data-active": at() == At::Line(i + 1),
                     onclick: move |_| at.set(At::Line(i + 1)),
                     if p.piece != Role::Pawn && !p.san.starts_with("O-O") {

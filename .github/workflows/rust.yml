@@ -28,3 +28,25 @@ jobs:
           workspaces: rust
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+
+  # Portátil de teste: um executável só, com o Stockfish oficial dentro. Fica nos artefatos da execução, não numa Release.
+  portatil:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static # dispensa instalar o Visual C++
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Baixa o Stockfish 19 oficial
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view sf_19 --repo official-stockfish/Stockfish --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
+          gh release download sf_19 --repo official-stockfish/Stockfish --pattern '*windows*' --dir "$RUNNER_TEMP/sf"
+          cd "$RUNNER_TEMP/sf" && sha256sum * && for z in *.zip; do unzip -l "$z"; done

@@ -48,17 +48,21 @@
 }
 @layer base {
   * { @apply border-border; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
   body { @apply bg-background text-foreground; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
 }
 
 /* Tabuleiro: mesmas cores e proporções do app atual */
 .board { position: relative; flex: 1; min-width: 0; aspect-ratio: 1; user-select: none; }
-.squares { display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); width: 100%; height: 100%; border-radius: 4px; overflow: hidden; }
+.squares { display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); width: 100%; height: 100%; border-radius: 4px; overflow: hidden; isolation: isolate; }
 .sq { position: relative; padding: 0; border: 0; background: #739552; color: #ebecd0; }
 .sq.light { background: #ebecd0; color: #739552; }
 .sq.hl { box-shadow: inset 0 0 0 100px rgba(255, 255, 51, .45); }
 .sq.sel { box-shadow: inset 0 0 0 100px rgba(20, 85, 30, .5); }
 .sq img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sq.moving { z-index: 2; }
+@keyframes slide-a { from { transform: translate(var(--dx), var(--dy)); } }
+@keyframes slide-b { from { transform: translate(var(--dx), var(--dy)); } }
 .sq .coord { position: absolute; z-index: 1; font-size: 11px; font-weight: 700; line-height: 1.5; }
 .sq .rank { top: 2px; left: 3px; }
 .sq .file { bottom: 1px; right: 4px; }

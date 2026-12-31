@@ -40,6 +40,9 @@ pub fn data_dir() -> PathBuf {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir); // se falhar, a abertura abaixo diz o motivo
+        }
         let db = Connection::open(path)?;
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS kv (loja TEXT, chave TEXT, valor TEXT NOT NULL, PRIMARY KEY (loja, chave)) WITHOUT ROWID",

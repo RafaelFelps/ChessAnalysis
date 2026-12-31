@@ -5,53 +5,111 @@ use super::{
     Dot, Pill,
     components::{badge::*, button::*, icons::RotateCw},
     date,
-    sample::Player,
+    game_tabs::short_status,
+    state::State,
     time_class,
 };
-use crate::sources::{Outcome, RawGame, opening_name, outcome_for};
+use crate::sources::{Outcome, RawGame, Site, opening_name, outcome_for};
 
-const FILTERS: [(&str, &str); 5] = [("all", "Todas"), ("bullet", "Bullet"), ("blitz", "Blitz"), ("rapid", "Rápida"), ("daily", "Diária")];
+const FILTERS: [(&str, &str); 6] =
+    [("all", "Todas"), ("bullet", "Bullet"), ("blitz", "Blitz"), ("rapid", "Rápida"), ("classical", "Clássica"), ("daily", "Diária")];
+
+#[derive(Clone, Copy, PartialEq)]
+enum Fetch {
+    Refresh,
+    Older,
+}
 
 #[component]
-pub fn Games(player: Player, games: Vec<RawGame>, onopen: EventHandler<usize>) -> Element {
+pub fn Games() -> Element {
+    let State { mut account, tabs, .. } = use_context();
+    let state = use_context::<State>();
     let mut filter = use_signal(|| "all");
-    let me = player.name.to_lowercase();
-    let list: Vec<_> = games.into_iter().enumerate().filter(|(_, g)| filter() == "all" || g.time_class == filter()).collect();
+    let mut busy = use_signal(|| None::<Fetch>);
+    let mut note = use_signal(String::new);
+    // as consultas trabalham numa cópia: se outro jogador for buscado nesse meio tempo, a resposta é descartada
+    let mut fetch = move |what: Fetch| {
+        let Some(mut a) = account.peek().clone() else { return };
+        busy.set(Some(what));
+        note.set(String::new());
+        spawn(async move {
+            let result = match what {
+                Fetch::Refresh => a.refresh().await.map(|n| match n {
+                    0 => "Nenhuma partida nova.".into(),
+                    1 => "1 partida nova.".into(),
+                    n => format!("{n} partidas novas."),
+                }),
+                Fetch::Older => a.load_more().await.map(|()| String::new()),
+            };
+            busy.set(None);
+            note.set(result.unwrap_or_else(|e| e));
+            if account.peek().as_ref().is_some_and(|now| (now.site, &now.nick) == (a.site, &a.nick)) {
+                account.set(Some(a));
+            }
+        });
+    };
+
+    let account = account.read();
+    let Some(a) = account.as_ref() else { return rsx! {} };
+    let list: Vec<_> = a.games.iter().filter(|g| filter() == "all" || g.time_class == filter()).collect();
+    let lichess = a.site == Site::Lichess;
+    let job = |url: &str| {
+        let open = tabs.read().iter().copied().find(|o| o.raw.read().url == url && *o.user.read() == a.nick)?;
+        Some(short_status(open)).filter(|s| !s.is_empty())
+    };
     rsx! {
-        section { class: "mb-4",
-            h2 { class: "text-[22px] font-bold", "{player.name}" }
-            div { class: "mt-1 flex flex-wrap gap-2.5",
-                for (name, rating) in &player.ratings {
-                    Badge { key: "{name}", class: "bg-card px-2.5 py-0.5 text-[13px] font-normal text-muted-foreground", variant: BadgeVariant::Muted,
-                        "{name}" b { class: "ml-1 text-foreground", "{rating}" }
+        section { class: "mb-4 flex items-center gap-3.5",
+            if let Some(src) = &a.avatar { img { class: "size-14 rounded-lg", src: "{src}", alt: "" } }
+            div {
+                h2 { class: "text-[22px] font-bold", "{a.name}"
+                    if lichess { span { class: "text-[13px] font-normal text-muted-foreground", " · Lichess" } }
+                }
+                div { class: "mt-1 flex flex-wrap gap-2.5",
+                    for (key, rating) in &a.ratings {
+                        Badge { key: "{key}", class: "bg-card px-2.5 py-0.5 text-[13px] font-normal text-muted-foreground", variant: BadgeVariant::Muted,
+                            {time_class(key)} b { class: "ml-1 text-foreground", "{rating}" }
+                        }
                     }
                 }
             }
         }
         div { class: "mb-3.5 flex flex-wrap gap-2",
-            for (key, name) in FILTERS {
+            // ritmo clássico só existe no Lichess
+            for (key, name) in FILTERS.into_iter().filter(|(k, _)| lichess || *k != "classical") {
                 Pill { key: "{key}", active: filter() == key, onclick: move |_| filter.set(key), "{name}" }
             }
         }
         div { class: "mb-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-muted-foreground",
-            Button { class: "text-foreground", variant: ButtonVariant::Outline, size: ButtonSize::Sm, RotateCw {} "Atualizar" }
-            "Partidas recentes do chess.com podem demorar, às vezes horas, para aparecer aqui."
+            Button { class: "text-foreground", variant: ButtonVariant::Outline, size: ButtonSize::Sm, disabled: busy().is_some(), onclick: move |_| fetch(Fetch::Refresh),
+                RotateCw {}
+                if busy() == Some(Fetch::Refresh) { "Atualizando…" } else { "Atualizar" }
+            }
+            span { role: "status", "{note}" }
+            if !lichess { p { class: "basis-full", "Partidas recentes do chess.com podem demorar, às vezes horas, para aparecer aqui." } }
         }
         ul { class: "grid gap-2",
-            for (i, g) in list.iter().cloned() {
-                li { key: "{g.url}", GameRow { game: g, me: me.clone(), job: (i == 1).then_some("Analisando 64%"), onclick: move |_| onopen.call(i) } }
+            for g in &list {
+                li { key: "{g.url}",
+                    GameRow { game: (*g).clone(), me: a.nick.clone(), job: job(&g.url), onclick: { let (g, nick) = ((*g).clone(), a.nick.clone()); move |_| state.open(g.clone(), &nick) } }
+                }
             }
         }
         if list.is_empty() {
             p { class: "text-center text-muted-foreground", "Nenhuma partida nesse ritmo — tente carregar partidas mais antigas." }
         }
-        div { class: "mt-4 text-center", Button { variant: ButtonVariant::Outline, "Carregar partidas mais antigas" } }
+        if a.more {
+            div { class: "mt-4 text-center",
+                Button { variant: ButtonVariant::Outline, disabled: busy().is_some(), onclick: move |_| fetch(Fetch::Older),
+                    if busy() == Some(Fetch::Older) { "Carregando partidas…" } else { "Carregar partidas mais antigas" }
+                }
+            }
+        }
     }
 }
 
 /// `me`: nick em minúsculas; `job`: andamento da análise em segundo plano
 #[component]
-fn GameRow(game: RawGame, me: String, job: Option<&'static str>, onclick: EventHandler<MouseEvent>) -> Element {
+fn GameRow(game: RawGame, me: String, job: Option<String>, onclick: EventHandler<MouseEvent>) -> Element {
     let color = if game.white.username.to_lowercase() == me { Color::White } else { Color::Black };
     let (mine, opponent) = color.fold_wb((&game.white, &game.black), (&game.black, &game.white));
     let (label, stripe, pill) = match outcome_for(&game, &me) {
@@ -77,7 +135,7 @@ fn GameRow(game: RawGame, me: String, job: Option<&'static str>, onclick: EventH
                 span { class: "text-muted-foreground", " ({rating(opponent.rating)})" }
                 span { class: "text-[13px] text-muted-foreground", " · você {rating(mine.rating)}, de {side}" }
                 span { class: "block truncate text-xs text-muted-foreground",
-                    if let Some(job) = job { b { class: "mr-1.5 font-semibold text-primary", "{job}" } }
+                    if let Some(job) = job { b { class: "mr-1.5 font-semibold text-primary", "Análise: {job}" } }
                     {opening_name(&game)}
                 }
             }

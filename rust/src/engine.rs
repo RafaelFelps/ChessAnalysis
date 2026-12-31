@@ -1,9 +1,48 @@
 //! Stockfish nativo como processo separado, conversando por UCI.
-use std::{io, path::Path, process::Stdio, time::Duration};
+use std::{
+    env, fs, io,
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 const START_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// O executável do motor, embutido no portátil. `STOCKFISH_BIN` aponta para ele ao compilar.
+#[cfg(feature = "portatil")]
+const EMBEDDED: Option<&[u8]> = Some(include_bytes!(env!("STOCKFISH_BIN")));
+#[cfg(not(feature = "portatil"))]
+const EMBEDDED: Option<&[u8]> = None;
+
+/// Onde está o Stockfish: na variável `STOCKFISH`, embutido no portátil ou ao lado do app
+pub fn engine_path() -> io::Result<PathBuf> {
+    if let Some(path) = env::var_os("STOCKFISH") {
+        return Ok(path.into());
+    }
+    let name = format!("stockfish-19{}", env::consts::EXE_SUFFIX);
+    if let Some(bytes) = EMBEDDED {
+        let path = crate::store::data_dir().join(name);
+        extract(bytes, &path)?;
+        return Ok(path);
+    }
+    let path = env::current_exe()?.with_file_name(name);
+    if path.exists() { Ok(path) } else { Err(io::Error::other(format!("não encontrei o Stockfish em {}", path.display()))) }
+}
+
+/// Grava o motor na primeira vez, ou de novo se o arquivo não for idêntico ao embutido
+fn extract(bytes: &[u8], path: &Path) -> io::Result<()> {
+    if fs::read(path).is_ok_and(|old| old == bytes) {
+        return Ok(());
+    }
+    fs::create_dir_all(path.parent().expect("caminho com pasta"))?;
+    let partial = path.with_extension("parcial");
+    fs::write(&partial, bytes)?;
+    #[cfg(unix)]
+    fs::set_permissions(&partial, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
+    fs::rename(&partial, path)
+}
 
 /// Uma linha do MultiPV, do ponto de vista de quem joga.
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize)]
@@ -110,6 +149,16 @@ mod tests {
         assert_eq!(parse_info("info depth 9 score mate -3 pv h7h8").unwrap().1.mate, Some(-3));
         assert!(parse_info("info depth 9 score cp 5 lowerbound pv e2e4").is_none());
         assert!(parse_info("info string NNUE evaluation").is_none());
+    }
+
+    #[test]
+    fn extrai_o_motor_e_troca_o_corrompido() {
+        let path = env::temp_dir().join(format!("motor-extraido-{}", std::process::id())).join("motor");
+        extract(b"abc", &path).unwrap();
+        fs::write(&path, b"ab").unwrap();
+        extract(b"abc", &path).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"abc");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     /// Motor de mentira: profundidade 99 só responde ao "stop"; profundidade 1 encerra o processo.

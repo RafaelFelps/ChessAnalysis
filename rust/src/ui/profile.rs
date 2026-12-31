@@ -11,6 +11,7 @@ use super::{
 use crate::{
     analysis::fixed,
     profile::{Example, GameError, Opening, Puzzle, Report, Saved, Week},
+    sources::Site,
 };
 
 const MUTED: &str = "text-[13px] text-muted-foreground";
@@ -24,15 +25,17 @@ fn classes(list: &[String]) -> String {
 
 #[component]
 pub fn Setup(onopen: EventHandler<()>) -> Element {
+    let site = use_signal(Site::default);
     let mut speeds = use_signal(|| [true, true, true]);
-    let mut running = use_signal(|| std::env::var("ABA").as_deref() == Ok("andamento"));
+    let mut running = use_signal(|| false);
     rsx! {
         div { class: "mx-auto max-w-[720px]",
+            p { class: "mb-3 rounded-lg border-l-4 border-l-[#f0c02e] bg-secondary px-3 py-2.5 text-sm", "Esta aba ainda mostra dados de exemplo. A análise do seu perfil entra na fase 7." }
             h1 { class: "mt-3 mb-2 text-[28px] leading-tight font-bold", "Análise de perfil" }
             p { class: "text-muted-foreground",
                 "Analisa suas últimas partidas nos ritmos que você escolher e mostra por que você perde, quais erros repete, seu estilo de jogo, um plano de 30 dias e puzzles tirados dos seus próprios erros."
             }
-            div { class: "mt-5", SiteChoice {} }
+            div { class: "mt-5", SiteChoice { site } }
             div { class: "mt-3.5 mb-4 flex gap-2",
                 Input { class: "h-12 bg-card md:text-base", placeholder: "Seu nick", value: "exemplo", disabled: running() }
                 Button { class: "h-12 px-5 text-[15px] font-bold", disabled: running(), "Continuar" }
@@ -107,6 +110,7 @@ pub fn ProfileReport(report: Report, saved: Saved, onnew: EventHandler<()>, onop
     let puzzle = use_signal(|| 0usize);
     rsx! {
         div { class: "mx-auto max-w-[1080px]",
+            p { class: "mb-3 rounded-lg border-l-4 border-l-[#f0c02e] bg-secondary px-3 py-2.5 text-sm", "Esta aba ainda mostra dados de exemplo. A análise do seu perfil entra na fase 7." }
             div { class: "flex items-start justify-between gap-3",
                 div {
                     h2 { class: "text-[22px] font-bold", "{saved.username} " span { class: "{MUTED} font-normal", "· {site_name(&saved.platform)} · {classes(&saved.classes)}" } }
@@ -124,7 +128,7 @@ pub fn ProfileReport(report: Report, saved: Saved, onnew: EventHandler<()>, onop
                 Stat { value: r.draws.to_string(), if r.draws == 1 { "empate" } else { "empates" } }
                 Stat { value: r.accuracy.map_or("—".into(), |a| fixed(a, 1)), "precisão média" }
             }
-            Tabs { default_value: std::env::var("ABA").unwrap_or("losses".into()),
+            Tabs { default_value: "losses",
                 TabsList { class: "mb-1.5 w-full border-b group-data-[orientation=Horizontal]/tabs:h-10", variant: TabsVariant::Line,
                     for (value, label) in TABS {
                         TabsTrigger { key: "{value}", value, class: "after:bottom-[-1px]! after:h-[3px]! after:bg-primary", "{label}" }
@@ -158,7 +162,7 @@ fn Stat(value: String, children: Element) -> Element {
 fn BarRow(label: Element, n: usize, max: usize, note: String, children: Element) -> Element {
     rsx! {
         Collapsible { class: "group/bar mb-1.5 rounded-lg border bg-card",
-            CollapsibleTrigger { class: "grid w-full cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-left hover:bg-secondary",
+            CollapsibleTrigger { class: "grid w-full cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-left transition-colors hover:bg-secondary",
                 span { class: "flex items-center gap-1.5 text-[15px] font-semibold",
                     ChevronRight { class: "size-4 text-muted-foreground transition-transform group-data-[state=open]/bar:rotate-90" }
                     {label}
@@ -412,7 +416,7 @@ fn Plan(saved: Saved, puzzle: Signal<usize>) -> Element {
 fn WeekCard(week: Week, open: bool, days: Signal<Vec<u32>>, saved: Saved, onpuzzle: EventHandler<usize>) -> Element {
     rsx! {
         Collapsible { class: "group/week mb-2 rounded-lg border bg-card", default_open: open,
-            CollapsibleTrigger { class: "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3.5 py-3 text-left hover:bg-secondary",
+            CollapsibleTrigger { class: "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3.5 py-3 text-left transition-colors hover:bg-secondary",
                 ChevronRight { class: "size-4 flex-none text-muted-foreground transition-transform group-data-[state=open]/week:rotate-90" }
                 span { b { class: "text-[15px]", "{week.title}" } span { class: "block {MUTED}", "{week.why}" } }
             }
@@ -445,7 +449,7 @@ fn WeekCard(week: Week, open: bool, days: Signal<Vec<u32>>, saved: Saved, onpuzz
 #[component]
 fn Puzzles(saved: Saved, index: Signal<usize>) -> Element {
     // 0: tentando; 1: solução à mostra. Acertar e errar entram com a lógica, na fase 7
-    let mut solved = use_signal(|| std::env::var("SOLUCAO").is_ok());
+    let mut solved = use_signal(|| false);
     let list = &saved.puzzles;
     let Some(p) = list.get(index()).cloned() else {
         return rsx! { Headline { "Não achei erros com resposta clara para montar puzzles. Analise mais partidas." } };

@@ -1,62 +1,52 @@
 //! Tela da partida: tabuleiro, card do lance, Resumo e Lances.
 use dioxus::prelude::*;
 use shakmaty::{Chess, Color};
-use std::rc::Rc;
 
 use super::{
     ClassIcon, Dot, Heading, Headline, PhaseBar,
     board::{Arrow, Board, GREEN, RED},
     components::{button::*, card::*, icons::*, progress::Progress, table::*, tabs::*},
     moves::{At, Moves},
-    sample::Sample,
     site_name,
+    state::{Open, State, Status, engine_name},
 };
 use crate::{
     analysis::{Class, Eval, Summary, estimate_rating, fixed, format_eval},
     game::{Game, Phase, Ply},
     insights::{build_insights, describe_move},
-    sources::{Outcome, outcome_for},
+    sources::{Outcome, RawGame, outcome_for},
 };
 
+/// A partida da aba. A chave do componente é o endereço dela, então cada aba tem o seu.
 #[component]
-pub fn Review(onback: EventHandler<()>) -> Element {
-    let data = use_context::<Rc<Sample>>();
-    let raw = data.review_raw().clone();
-    let game = use_signal(|| data.review_game());
-    let mut line = use_signal(|| Some(data.variation(&game.read())));
-    let mut at = use_signal(|| if std::env::var("ABA").as_deref() == Ok("variante") { At::Line(2) } else { At::Game(22) });
-    let me = if raw.white.username == data.player.name { Color::White } else { Color::Black };
-    let mut flipped = use_signal(|| me.is_black());
-    let mut running = use_signal(|| std::env::var("ABA").as_deref() == Ok("analisando"));
+pub fn Review(open: Open) -> Element {
+    let state = use_context::<State>();
+    let Open { raw, me, game, mut at, mut line, mut flipped, .. } = open;
+    let raw = raw.read();
+    let status = open.status.read();
 
     let g = game.read();
-    let total = g.plies.len();
+    let analysed = g.summary.is_some();
     let var = line();
     // lance atual, avaliação atual e lance da partida onde o relógio está
     let (ply, eval, best_eval, base): (Option<Ply>, Option<Eval>, Option<Eval>, usize) = match (at(), &var) {
         (At::Line(k), Some(l)) => (l.moves.get(k - 1).cloned(), l.evals.get(k).cloned(), l.evals.get(k - 1).cloned(), l.base),
-        (At::Game(k), _) => {
-            (k.checked_sub(1).map(|i| g.plies[i].clone()), g.evals.get(k).cloned(), k.checked_sub(1).map(|i| g.evals[i].clone()), k)
-        }
+        (At::Game(k), _) => (
+            k.checked_sub(1).map(|i| g.plies[i].clone()),
+            g.evals.get(k).cloned(),
+            k.checked_sub(1).and_then(|i| g.evals.get(i).cloned()),
+            k,
+        ),
         (At::Line(_), None) => (None, None, None, 0),
     };
     let pos: Chess = ply.as_ref().map_or_else(|| g.start.clone(), |p| p.after.clone());
-    let shown = ply.clone().filter(|_| !running());
+    let shown = ply.clone().filter(|p| p.judged.is_some());
     let judged = shown.as_ref().and_then(|p| p.judged.as_ref());
     let arrows = match (judged, &best_eval) {
         (Some(j), Some(before)) if !j.is_best && !matches!(j.cls, Class::Brilliant | Class::Forced) => {
             before.best.as_deref().and_then(|b| Arrow::from_uci(b, GREEN)).into_iter().collect()
         }
         _ => vec![],
-    };
-    let mut step = move |forward: bool| {
-        let next = match (at(), line.peek().as_ref()) {
-            (At::Game(k), _) => At::Game(if forward { (k + 1).min(total) } else { k.saturating_sub(1) }),
-            (At::Line(1), Some(l)) if !forward => At::Game(l.base),
-            (At::Line(k), Some(l)) => At::Line(if forward { (k + 1).min(l.moves.len()) } else { k - 1 }),
-            (At::Line(_), None) => At::Game(0),
-        };
-        at.set(next);
     };
     let remove_line = move |()| {
         if matches!(at(), At::Line(_)) {
@@ -68,52 +58,40 @@ pub fn Review(onback: EventHandler<()>) -> Element {
     let nav = "w-full h-11";
 
     rsx! {
-        div { class: "grid grid-cols-[minmax(0,600px)_minmax(0,1fr)] items-start gap-6 max-[900px]:grid-cols-1",
+        div { id: "review", class: "grid grid-cols-[minmax(0,600px)_minmax(0,1fr)] items-start gap-6 max-[900px]:grid-cols-1",
             section { class: "sticky top-3 min-w-0 max-[900px]:static",
                 PlayerBar { game, color: top, ply: base }
                 div { class: "flex gap-2",
-                    EvalBar { eval: eval.clone().filter(|_| !running()), flipped: flipped() }
+                    EvalBar { eval: eval.clone(), flipped: flipped() }
                     Board {
                         pos,
                         flipped: flipped(),
                         last: ply.as_ref().map(|p| (p.from, p.to)),
                         arrows,
                         badge: shown.as_ref().and_then(|p| Some((p.to, p.cls()?))),
-                        onmove: move |_| {},
+                        animation: (state.animation)(),
                     }
                 }
                 PlayerBar { game, color: !top, ply: base }
                 div { class: "mt-2.5 ml-[34px] grid grid-cols-5 gap-1.5",
                     Button { class: nav, variant: ButtonVariant::Secondary, title: "Início (Home)", aria_label: "Início", onclick: move |_| at.set(At::Game(0)), ChevronFirst {} }
-                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Anterior (←)", aria_label: "Anterior", onclick: move |_| step(false), ChevronLeft {} }
-                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Próximo (→)", aria_label: "Próximo", onclick: move |_| step(true), ChevronRight {} }
-                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Fim (End)", aria_label: "Fim", onclick: move |_| at.set(At::Game(total)), ChevronLast {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Anterior (←)", aria_label: "Anterior", onclick: move |_| open.step(false), ChevronLeft {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Próximo (→)", aria_label: "Próximo", onclick: move |_| open.step(true), ChevronRight {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Fim (End)", aria_label: "Fim", onclick: move |_| open.go_to_end(), ChevronLast {} }
                     Button { class: nav, variant: ButtonVariant::Secondary, title: "Girar tabuleiro (F)", aria_label: "Girar tabuleiro", onclick: move |_| flipped.toggle(), ArrowUpDown {} }
-                }
-                p { class: "mt-2 ml-[34px] text-xs text-muted-foreground",
-                    "Arraste ou clique numa peça para testar outro lance · botão direito + arrastar: seta · botão direito: marcar casa · Shift/Ctrl/Alt mudam a cor"
                 }
             }
             Card { class: "gap-3 p-3.5",
                 div { class: "flex flex-wrap items-center gap-2",
-                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| onback.call(()), ArrowLeft {} "Partidas" }
-                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Refaz a análise com a profundidade selecionada no topo", onclick: move |_| running.set(true),
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| state.show_games(), ArrowLeft {} "Partidas" }
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Refaz a análise com a profundidade selecionada no topo", onclick: move |_| state.analyse(open),
                         RotateCw {} "Analisar novamente"
                     }
                     Button { class: "ml-auto px-0 text-[13px] font-normal text-muted-foreground", variant: ButtonVariant::Link, size: ButtonSize::Sm, href: raw.url.clone(),
                         "ver no {site_name(raw.platform.as_deref().unwrap_or(\"\"))}" ExternalLink {}
                     }
                 }
-                if running() {
-                    div { class: "rounded-lg bg-secondary p-3",
-                        div { class: "mb-2 flex items-center justify-between gap-3",
-                            span { class: "text-muted-foreground", "Analisando posição 31 de {total + 1} (profundidade 12 · Stockfish 19, 3 threads) · ~2s restantes" }
-                            Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| running.set(false), "Parar" }
-                        }
-                        Progress { class: "bg-background", value: 31.0, max: total as f64 + 1.0 }
-                        p { class: "mt-2 text-[13px] text-muted-foreground", "Pode trocar de aba ou abrir outra partida: a análise continua em segundo plano." }
-                    }
-                }
+                ProgressCard { open }
                 if let (At::Line(_), Some(l)) = (at(), &var) {
                     LineBox {
                         from: l.base.checked_sub(1).map_or("na posição inicial".into(), |i| format!("após {}", g.plies[i].label())),
@@ -122,19 +100,55 @@ pub fn Review(onback: EventHandler<()>) -> Element {
                     }
                 }
                 if let (Some(p), Some(ev)) = (shown, eval) { MoveCard { ply: p, eval: ev, before: best_eval } }
-                Tabs { default_value: if std::env::var("ABA").is_ok() { "moves" } else { "summary" },
+                Tabs { default_value: open.panel.peek().clone(),
+                    RememberPanel { panel: open.panel }
                     TabsList { class: "w-full border-b", variant: TabsVariant::Line,
                         for (value, label) in [("summary", "Resumo"), ("moves", "Lances")] {
                             TabsTrigger { key: "{value}", value, class: "after:bottom-[-1px]! after:h-[3px]! after:bg-primary", "{label}" }
                         }
                     }
                     TabsContent { value: "summary",
-                        if !running() { SummaryTab { game, me, outcome: outcome_for(&raw, &data.player.name.to_lowercase()), info: data.review.info.clone(), at } }
+                        if let (true, Status::Done { info, .. }) = (analysed, &*status) {
+                            SummaryTab { game, raw: raw.clone(), me, outcome: outcome_for(&raw, &open.user.read()), info: info.clone(), at }
+                        }
                     }
                     TabsContent { value: "moves",
                         Moves { game, line: var.clone(), at, ondelete: remove_line }
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Guarda a aba do painel, para ela continuar a mesma ao trocar de partida e voltar
+#[component]
+fn RememberPanel(panel: Signal<String>) -> Element {
+    let TabsCtx { active } = use_context();
+    use_effect(move || panel.set(active()));
+    rsx! {}
+}
+
+#[component]
+fn ProgressCard(open: Open) -> Element {
+    let (text, bar) = match &*open.status.read() {
+        Status::Done { .. } => return rsx! {},
+        Status::Loading => ("Carregando o Stockfish…".to_string(), Some((0, 1))),
+        Status::Running { done, total, depth, seconds_left } => {
+            let left = seconds_left.map_or(String::new(), |s| format!(" · ~{s}s restantes"));
+            (format!("Analisando posição {done} de {total} (profundidade {depth} · {}){left}", engine_name()), Some((*done, *total)))
+        }
+        Status::Stopped(why) => (why.clone(), None),
+    };
+    rsx! {
+        div { class: "rounded-lg bg-secondary p-3",
+            div { class: "flex items-center justify-between gap-3",
+                span { class: "text-muted-foreground", role: "status", "{text}" }
+                if bar.is_some() { Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| open.stop(), "Parar" } }
+            }
+            if let Some((done, total)) = bar {
+                Progress { class: "mt-2 bg-background", value: done as f64, max: total as f64 }
+                p { class: "mt-2 text-[13px] text-muted-foreground", "Pode trocar de aba ou abrir outra partida: a análise continua em segundo plano." }
             }
         }
     }
@@ -211,7 +225,7 @@ fn MoveCard(ply: Ply, eval: Eval, before: Option<Eval>) -> Element {
 // ---------- Resumo ----------
 
 #[component]
-fn SummaryTab(game: ReadSignal<Game>, me: Color, outcome: Outcome, info: String, at: Signal<At>) -> Element {
+fn SummaryTab(game: ReadSignal<Game>, raw: RawGame, me: Color, outcome: Outcome, info: String, at: Signal<At>) -> Element {
     let g = game.read();
     let (Some(summary), Some(ins)) = (g.summary.as_ref(), build_insights(&g, me, outcome)) else { return rsx! {} };
     let opening = if g.opening.is_empty() { String::new() } else { format!(" · Abertura: {}", g.opening) };
@@ -225,6 +239,8 @@ fn SummaryTab(game: ReadSignal<Game>, me: Color, outcome: Outcome, info: String,
                     name: g.headers.get(c.fold_wb("White", "Black")).cloned().unwrap_or_default(),
                     elo: g.headers.get(c.fold_wb("WhiteElo", "BlackElo")).and_then(|e| e.parse().ok()),
                     summary: summary.get(c).clone(),
+                    official: raw.accuracies.as_ref().and_then(|a| c.fold_wb(a.white, a.black))
+                        .map(|a| format!("{} {}", site_name(raw.platform.as_deref().unwrap_or_default()), fixed(a, 1))),
                 }
             }
         }
@@ -322,13 +338,13 @@ const fn phase_name(p: Phase) -> &'static str {
 }
 
 #[component]
-fn AccuracyCard(color: Color, mine: bool, name: String, elo: Option<f64>, summary: Summary) -> Element {
+fn AccuracyCard(color: Color, mine: bool, name: String, elo: Option<f64>, summary: Summary, official: Option<String>) -> Element {
     let estimate = estimate_rating(&summary, elo);
     rsx! {
         div { class: if mine { "rounded-lg bg-secondary p-2.5 text-center outline-2 outline-primary" } else { "rounded-lg bg-secondary p-2.5 text-center" },
             div { class: "truncate text-[13px] text-muted-foreground", Dot { color } "{name}" }
             div { class: "text-[30px] leading-[1.4] font-extrabold", {summary.accuracy.map_or("—".into(), |a| fixed(a, 1))} }
-            div { class: "text-xs text-muted-foreground", "precisão" }
+            div { class: "text-xs text-muted-foreground", "precisão" if let Some(o) = official { " · {o}" } }
             div { class: "mt-2 border-t pt-2 text-xs text-muted-foreground", title: "Parte do rating atual do jogador e se ajusta conforme a precisão nesta partida.",
                 "rating estimado"
                 b { class: "block text-xl text-foreground tabular-nums", {estimate.map_or("—".into(), |e| e.to_string())} }
