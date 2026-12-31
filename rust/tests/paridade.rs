@@ -68,8 +68,7 @@ fn side(g: &Game, raw: &RawGame, color: Color) -> Value {
     let outcome = outcome_for(raw, &player.username.to_lowercase());
     let s = g.summary.as_ref().unwrap().get(color);
     let i = build_insights(g, color, outcome).unwrap();
-    let counts: Map<String, Value> =
-        Class::ALL.iter().zip(s.counts).map(|(c, n)| (json!(c).as_str().unwrap().into(), json!(n))).collect();
+    let counts: Map<String, Value> = Class::ALL.iter().zip(s.counts).map(|(c, n)| (json!(c).as_str().unwrap().into(), json!(n))).collect();
     let phases: Map<String, Value> =
         s.phases.iter().map(|p| (phase_name(p.phase).into(), json!({ "moves": p.moves, "accuracy": p.accuracy }))).collect();
     json!({
@@ -98,7 +97,8 @@ async fn calculo_igual_ao_do_javascript() {
         if let Some(t) = &raw.termination {
             g.headers.insert("Termination".into(), t.clone());
         }
-        let analyse = async |fen: String, _| motor.get(&fen).cloned().ok_or_else(|| io::Error::other(format!("o JavaScript não pediu {fen}")));
+        let analyse =
+            async |fen: String, _| motor.get(&fen).cloned().ok_or_else(|| io::Error::other(format!("o JavaScript não pediu {fen}")));
         analyze_game(&mut g, depth, analyse, |_, _| {}).await.unwrap();
         let got = json!({
             "url": raw.url, "opening": g.opening, "baseTime": g.base_time,

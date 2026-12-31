@@ -133,7 +133,14 @@ pub fn mate_for(color: Color, mate: Option<i32>) -> Option<u32> {
 
 pub fn format_eval(ev: &Eval) -> String {
     if ev.terminal {
-        return if ev.win == 100.0 { "1-0" } else if ev.win == 0.0 { "0-1" } else { "½-½" }.into();
+        return if ev.win == 100.0 {
+            "1-0"
+        } else if ev.win == 0.0 {
+            "0-1"
+        } else {
+            "½-½"
+        }
+        .into();
     }
     match (ev.mate, ev.cp.unwrap_or(0)) {
         (Some(m), _) => format!("{}M{}", if m > 0 { '+' } else { '-' }, m.abs()),
@@ -141,7 +148,11 @@ pub fn format_eval(ev: &Eval) -> String {
     }
 }
 
-pub async fn evaluate_position(pos: &Chess, depth: u32, analyse: &mut impl AsyncFnMut(String, u32) -> io::Result<Search>) -> io::Result<Eval> {
+pub async fn evaluate_position(
+    pos: &Chess,
+    depth: u32,
+    analyse: &mut impl AsyncFnMut(String, u32) -> io::Result<Search>,
+) -> io::Result<Eval> {
     let terminal = |win, cp| Eval { terminal: true, win, cp, ..Eval::default() };
     if pos.is_checkmate() {
         return Ok(terminal(pos.turn().fold_wb(0.0, 100.0), None));
@@ -160,7 +171,9 @@ pub async fn evaluate_position(pos: &Chess, depth: u32, analyse: &mut impl Async
         })
         .collect();
     Ok(match lines.first() {
-        Some(top) => Eval { cp: top.cp, mate: top.mate, win: top.win, best: top.pv.first().cloned().or(Some(r.bestmove)), lines, terminal: false },
+        Some(top) => {
+            Eval { cp: top.cp, mate: top.mate, win: top.win, best: top.pv.first().cloned().or(Some(r.bestmove)), lines, terminal: false }
+        }
         None => Eval { cp: Some(0), win: 50.0, best: Some(r.bestmove), ..Eval::default() },
     })
 }
@@ -336,8 +349,7 @@ fn game_accuracy(game: &Game, color: Color) -> Option<f64> {
     let wins: Vec<f64> = game.evals.iter().map(|e| e.win).collect();
     let size = (game.plies.len() / 10).clamp(2, 8);
     let first = &wins[..size.min(wins.len())];
-    let weights: Vec<f64> =
-        std::iter::repeat_n(first, size - 2).chain(wins.windows(size)).map(|w| std_dev(w).clamp(0.5, 12.0)).collect();
+    let weights: Vec<f64> = std::iter::repeat_n(first, size - 2).chain(wins.windows(size)).map(|w| std_dev(w).clamp(0.5, 12.0)).collect();
     let (mut accs, mut sum, mut total) = (vec![], 0.0, 0.0);
     for (i, p) in game.plies.iter().enumerate().filter(|(_, p)| p.color == color) {
         let weight = weights.get(i).or(weights.last()).copied().unwrap_or(1.0);
@@ -385,10 +397,7 @@ const SHRINK: f64 = 0.35;
 
 fn perf_from_accuracy(acc: f64) -> f64 {
     let a = acc.clamp(50.0, 100.0);
-    ACC_TO_PERF
-        .windows(2)
-        .find(|w| a <= w[1].0)
-        .map_or(3400.0, |w| w[0].1 + (a - w[0].0) / (w[1].0 - w[0].0) * (w[1].1 - w[0].1))
+    ACC_TO_PERF.windows(2).find(|w| a <= w[1].0).map_or(3400.0, |w| w[0].1 + (a - w[0].0) / (w[1].0 - w[0].0) * (w[1].1 - w[0].1))
 }
 
 /// Parte do rating real, quando conhecido, e anda em direção ao desempenho da partida conforme a quantidade de lances.
@@ -429,7 +438,10 @@ mod tests {
     #[test]
     fn placar_formatado() {
         let ev = |cp, mate| Eval { cp, mate, ..Eval::default() };
-        assert_eq!([(Some(34), None), (Some(-120), None), (None, Some(-3))].map(|(c, m)| format_eval(&ev(c, m))), ["+0.34", "-1.20", "-M3"]);
+        assert_eq!(
+            [(Some(34), None), (Some(-120), None), (None, Some(-3))].map(|(c, m)| format_eval(&ev(c, m))),
+            ["+0.34", "-1.20", "-M3"]
+        );
     }
 
     #[test]

@@ -42,11 +42,11 @@ description: "Tarefas do port para Rust"
 
 **Purpose**: princípio V. Telas montadas com dados de exemplo, sem lógica
 
-- [ ] T013 Montar topo, faixa de análises e tela de busca em `rust/src/ui/search.rs` e `rust/src/ui/jobs_bar.rs`
-- [ ] T014 [P] Montar a lista de partidas em `rust/src/ui/games.rs`
-- [ ] T015 [P] Montar a tela da partida, abas Resumo e Lances, em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
-- [ ] T016 [P] Montar a aba Perfil e as cinco abas do relatório em `rust/src/ui/profile.rs`
-- [ ] T017 Enviar ao Rafael as imagens das telas ao lado das atuais
+- [X] T013 Montar topo, faixa de análises e tela de busca em `rust/src/ui/search.rs` e `rust/src/ui/jobs_bar.rs`
+- [X] T014 [P] Montar a lista de partidas em `rust/src/ui/games.rs`
+- [X] T015 [P] Montar a tela da partida, abas Resumo e Lances, em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
+- [X] T016 [P] Montar a aba Perfil e as cinco abas do relatório em `rust/src/ui/profile.rs`
+- [X] T017 Enviar ao Rafael as imagens das telas ao lado das atuais
 
 **PARADA**: as fases seguintes esperam a aprovação do visual
 

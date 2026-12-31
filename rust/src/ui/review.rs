@@ -1,0 +1,419 @@
+//! Tela da partida: tabuleiro, card do lance, Resumo e Lances.
+use dioxus::prelude::*;
+use shakmaty::{Chess, Color};
+use std::rc::Rc;
+
+use super::{
+    ClassIcon, Dot, Heading, Headline, PhaseBar,
+    board::{Arrow, Board, GREEN, RED},
+    components::{button::*, card::*, icons::*, progress::Progress, table::*, tabs::*},
+    moves::{At, Moves},
+    sample::Sample,
+    site_name,
+};
+use crate::{
+    analysis::{Class, Eval, Summary, estimate_rating, fixed, format_eval},
+    game::{Game, Phase, Ply},
+    insights::{build_insights, describe_move},
+    sources::{Outcome, outcome_for},
+};
+
+#[component]
+pub fn Review(onback: EventHandler<()>) -> Element {
+    let data = use_context::<Rc<Sample>>();
+    let raw = data.review_raw().clone();
+    let game = use_signal(|| data.review_game());
+    let mut line = use_signal(|| Some(data.variation(&game.read())));
+    let mut at = use_signal(|| if std::env::var("ABA").as_deref() == Ok("variante") { At::Line(2) } else { At::Game(22) });
+    let me = if raw.white.username == data.player.name { Color::White } else { Color::Black };
+    let mut flipped = use_signal(|| me.is_black());
+    let mut running = use_signal(|| std::env::var("ABA").as_deref() == Ok("analisando"));
+
+    let g = game.read();
+    let total = g.plies.len();
+    let var = line();
+    // lance atual, avaliação atual e lance da partida onde o relógio está
+    let (ply, eval, best_eval, base): (Option<Ply>, Option<Eval>, Option<Eval>, usize) = match (at(), &var) {
+        (At::Line(k), Some(l)) => (l.moves.get(k - 1).cloned(), l.evals.get(k).cloned(), l.evals.get(k - 1).cloned(), l.base),
+        (At::Game(k), _) => {
+            (k.checked_sub(1).map(|i| g.plies[i].clone()), g.evals.get(k).cloned(), k.checked_sub(1).map(|i| g.evals[i].clone()), k)
+        }
+        (At::Line(_), None) => (None, None, None, 0),
+    };
+    let pos: Chess = ply.as_ref().map_or_else(|| g.start.clone(), |p| p.after.clone());
+    let shown = ply.clone().filter(|_| !running());
+    let judged = shown.as_ref().and_then(|p| p.judged.as_ref());
+    let arrows = match (judged, &best_eval) {
+        (Some(j), Some(before)) if !j.is_best && !matches!(j.cls, Class::Brilliant | Class::Forced) => {
+            before.best.as_deref().and_then(|b| Arrow::from_uci(b, GREEN)).into_iter().collect()
+        }
+        _ => vec![],
+    };
+    let mut step = move |forward: bool| {
+        let next = match (at(), line.peek().as_ref()) {
+            (At::Game(k), _) => At::Game(if forward { (k + 1).min(total) } else { k.saturating_sub(1) }),
+            (At::Line(1), Some(l)) if !forward => At::Game(l.base),
+            (At::Line(k), Some(l)) => At::Line(if forward { (k + 1).min(l.moves.len()) } else { k - 1 }),
+            (At::Line(_), None) => At::Game(0),
+        };
+        at.set(next);
+    };
+    let remove_line = move |()| {
+        if matches!(at(), At::Line(_)) {
+            at.set(At::Game(base));
+        }
+        line.set(None);
+    };
+    let top = if flipped() { Color::White } else { Color::Black };
+    let nav = "w-full h-11";
+
+    rsx! {
+        div { class: "grid grid-cols-[minmax(0,600px)_minmax(0,1fr)] items-start gap-6 max-[900px]:grid-cols-1",
+            section { class: "sticky top-3 min-w-0 max-[900px]:static",
+                PlayerBar { game, color: top, ply: base }
+                div { class: "flex gap-2",
+                    EvalBar { eval: eval.clone().filter(|_| !running()), flipped: flipped() }
+                    Board {
+                        pos,
+                        flipped: flipped(),
+                        last: ply.as_ref().map(|p| (p.from, p.to)),
+                        arrows,
+                        badge: shown.as_ref().and_then(|p| Some((p.to, p.cls()?))),
+                        onmove: move |_| {},
+                    }
+                }
+                PlayerBar { game, color: !top, ply: base }
+                div { class: "mt-2.5 ml-[34px] grid grid-cols-5 gap-1.5",
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Início (Home)", aria_label: "Início", onclick: move |_| at.set(At::Game(0)), ChevronFirst {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Anterior (←)", aria_label: "Anterior", onclick: move |_| step(false), ChevronLeft {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Próximo (→)", aria_label: "Próximo", onclick: move |_| step(true), ChevronRight {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Fim (End)", aria_label: "Fim", onclick: move |_| at.set(At::Game(total)), ChevronLast {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Girar tabuleiro (F)", aria_label: "Girar tabuleiro", onclick: move |_| flipped.toggle(), ArrowUpDown {} }
+                }
+                p { class: "mt-2 ml-[34px] text-xs text-muted-foreground",
+                    "Arraste ou clique numa peça para testar outro lance · botão direito + arrastar: seta · botão direito: marcar casa · Shift/Ctrl/Alt mudam a cor"
+                }
+            }
+            Card { class: "gap-3 p-3.5",
+                div { class: "flex flex-wrap items-center gap-2",
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| onback.call(()), ArrowLeft {} "Partidas" }
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Refaz a análise com a profundidade selecionada no topo", onclick: move |_| running.set(true),
+                        RotateCw {} "Analisar novamente"
+                    }
+                    Button { class: "ml-auto px-0 text-[13px] font-normal text-muted-foreground", variant: ButtonVariant::Link, size: ButtonSize::Sm, href: raw.url.clone(),
+                        "ver no {site_name(raw.platform.as_deref().unwrap_or(\"\"))}" ExternalLink {}
+                    }
+                }
+                if running() {
+                    div { class: "rounded-lg bg-secondary p-3",
+                        div { class: "mb-2 flex items-center justify-between gap-3",
+                            span { class: "text-muted-foreground", "Analisando posição 31 de {total + 1} (profundidade 12 · Stockfish 19, 3 threads) · ~2s restantes" }
+                            Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| running.set(false), "Parar" }
+                        }
+                        Progress { class: "bg-background", value: 31.0, max: total as f64 + 1.0 }
+                        p { class: "mt-2 text-[13px] text-muted-foreground", "Pode trocar de aba ou abrir outra partida: a análise continua em segundo plano." }
+                    }
+                }
+                if let (At::Line(_), Some(l)) = (at(), &var) {
+                    LineBox {
+                        from: l.base.checked_sub(1).map_or("na posição inicial".into(), |i| format!("após {}", g.plies[i].label())),
+                        onback: { let base = l.base; move |()| at.set(At::Game(base)) },
+                        ondelete: remove_line,
+                    }
+                }
+                if let (Some(p), Some(ev)) = (shown, eval) { MoveCard { ply: p, eval: ev, before: best_eval } }
+                Tabs { default_value: if std::env::var("ABA").is_ok() { "moves" } else { "summary" },
+                    TabsList { class: "w-full border-b", variant: TabsVariant::Line,
+                        for (value, label) in [("summary", "Resumo"), ("moves", "Lances")] {
+                            TabsTrigger { key: "{value}", value, class: "after:bottom-[-1px]! after:h-[3px]! after:bg-primary", "{label}" }
+                        }
+                    }
+                    TabsContent { value: "summary",
+                        if !running() { SummaryTab { game, me, outcome: outcome_for(&raw, &data.player.name.to_lowercase()), info: data.review.info.clone(), at } }
+                    }
+                    TabsContent { value: "moves",
+                        Moves { game, line: var.clone(), at, ondelete: remove_line }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn PlayerBar(game: ReadSignal<Game>, color: Color, ply: usize) -> Element {
+    let g = game.read();
+    let header = |w: &str, b: &str| g.headers.get(color.fold_wb(w, b)).cloned().unwrap_or("?".into());
+    // relógio depois do último lance desta cor
+    let clock = g.plies[..ply].iter().rev().find(|p| p.color == color).and_then(|p| p.clock).or(g.base_time.filter(|b| *b > 0.0));
+    rsx! {
+        div { class: "flex items-center justify-between py-1.5 pr-0.5 pl-[34px] font-semibold",
+            span { Dot { color } {header("White", "Black")} span { class: "ml-1.5 font-normal text-muted-foreground", "({header(\"WhiteElo\", \"BlackElo\")})" } }
+            if let Some(s) = clock.filter(|_| g.time_class != "daily") {
+                span { class: "rounded-md bg-card px-2.5 py-0.5 tabular-nums", {fmt_clock(s)} }
+            }
+        }
+    }
+}
+
+#[component]
+fn EvalBar(eval: Option<Eval>, flipped: bool) -> Element {
+    let white = eval.as_ref().map_or(50.0, |e| e.win);
+    let text = eval.as_ref().map_or(String::new(), |e| format_eval(e).trim_start_matches(['+', '-']).to_string());
+    let ahead = white >= 50.0;
+    // o texto fica do lado de quem está melhor, sobre a cor dele
+    let place = if ahead == flipped { "top-1" } else { "bottom-1" };
+    rsx! {
+        div { class: "relative w-[26px] flex-none overflow-hidden rounded bg-[#403e3a]", role: "img", "aria-label": "Avaliação {text}",
+            div { class: if flipped { "absolute inset-x-0 top-0 bg-[#f2f2f2] transition-[height] duration-300" } else { "absolute inset-x-0 bottom-0 bg-[#f2f2f2] transition-[height] duration-300" }, style: "height:{white}%" }
+            span { class: "absolute inset-x-0 z-1 text-center text-[10px] font-bold {place}", style: if ahead { "color:#333" } else { "color:#f2f2f2" }, "{text}" }
+        }
+    }
+}
+
+/// De onde a variante sai e como voltar
+#[component]
+fn LineBox(from: String, onback: EventHandler<()>, ondelete: EventHandler<()>) -> Element {
+    rsx! {
+        div { class: "flex items-center gap-2 rounded-lg border-l-4 border-l-[#5c8bb0] bg-secondary px-3 py-2.5",
+            b { class: "text-sm", "Variante" }
+            span { class: "min-w-0 truncate text-xs text-muted-foreground", "{from}" }
+            Button { class: "ml-auto", variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Voltar à partida (Esc)", onclick: move |_| onback.call(()), "Voltar à partida" }
+            Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Apagar esta variante e as que saem dela", onclick: move |_| ondelete.call(()), "Apagar" }
+        }
+    }
+}
+
+#[component]
+fn MoveCard(ply: Ply, eval: Eval, before: Option<Eval>) -> Element {
+    let Some(j) = &ply.judged else { return rsx! {} };
+    let (label, _, color) = j.cls.look();
+    let line = match (&j.brilliant, &before) {
+        (Some(b), _) if !b.line.is_empty() => Some(format!("Ideia: {} {}", ply.san, b.line.join(" "))),
+        (None, Some(before)) if !j.is_best && j.cls != Class::Forced && !j.best_line.is_empty() => {
+            Some(format!("Melhor linha: {} ({})", j.best_line.join(" "), format_eval(before)))
+        }
+        _ => None,
+    };
+    rsx! {
+        div { class: "rounded-lg border-l-4 bg-secondary px-3.5 py-3", style: "border-left-color:{color}",
+            div { class: "flex items-center gap-2 font-bold",
+                ClassIcon { cls: j.cls }
+                span { style: "color:{color}", "{ply.label()} — {label}" }
+                span { class: "ml-auto rounded-[5px] bg-background px-2 py-px text-[13px] tabular-nums", {format_eval(&eval)} }
+            }
+            p { class: "mt-1.5 text-[#d4d2cd]", {describe_move(&ply)} }
+            if let Some(line) = line { p { class: "mt-1 text-[13px] text-muted-foreground", "{line}" } }
+        }
+    }
+}
+
+// ---------- Resumo ----------
+
+#[component]
+fn SummaryTab(game: ReadSignal<Game>, me: Color, outcome: Outcome, info: String, at: Signal<At>) -> Element {
+    let g = game.read();
+    let (Some(summary), Some(ins)) = (g.summary.as_ref(), build_insights(&g, me, outcome)) else { return rsx! {} };
+    let opening = if g.opening.is_empty() { String::new() } else { format!(" · Abertura: {}", g.opening) };
+    let go = move |index: usize| at.set(At::Game(index + 1));
+    rsx! {
+        div { class: "mb-3.5 grid grid-cols-2 gap-2.5",
+            for c in Color::ALL {
+                AccuracyCard {
+                    color: c,
+                    mine: c == me,
+                    name: g.headers.get(c.fold_wb("White", "Black")).cloned().unwrap_or_default(),
+                    elo: g.headers.get(c.fold_wb("WhiteElo", "BlackElo")).and_then(|e| e.parse().ok()),
+                    summary: summary.get(c).clone(),
+                }
+            }
+        }
+        EvalGraph { game, at }
+        Headline { "{ins.headline}" }
+        p { class: "mt-2 text-[13px] text-muted-foreground", "{ins.termination}{opening}" }
+        p { class: "mt-0.5 text-[13px] text-muted-foreground", "Analisado com {info}" }
+        if let Some((p, j)) = ins.turning_point.and_then(|i| Some((&g.plies[i], g.plies[i].judged.as_ref()?))) {
+            Heading { "O ponto de virada" }
+            Tip { title: format!("Lance {}", p.label()), color: RED,
+                "{describe_move(p)} Sua chance de vitória caiu de {fixed(j.w_before, 0)}% para {fixed(j.w_after, 0)}%."
+                div { class: "mt-1.5",
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: { let i = p.index; let mut go = go; move |_| go(i) }, "Ver posição" }
+                }
+            }
+        }
+        if !ins.weaknesses.is_empty() {
+            Heading { "Onde você errou" }
+            Points { items: ins.weaknesses, good: false }
+        }
+        if !ins.strengths.is_empty() {
+            Heading { "O que você fez bem" }
+            Points { items: ins.strengths, good: true }
+        }
+        Heading { "Onde melhorar" }
+        div { class: "grid gap-2",
+            for t in ins.tips { Tip { key: "{t.title}", title: t.title, "{t.text}" } }
+        }
+        Heading { "Sua precisão por fase" }
+        div { class: "grid gap-2",
+            for p in summary.get(me).phases {
+                if let Some(acc) = p.accuracy {
+                    PhaseBar {
+                        key: "{p.phase:?}",
+                        label: phase_name(p.phase),
+                        pct: acc,
+                        value: format!("{}%", fixed(acc, 0)),
+                        color: phase_color(acc),
+                    }
+                }
+            }
+        }
+        if !ins.key_moments.is_empty() {
+            Heading { "Seus momentos-chave" }
+            div { class: "grid gap-1.5",
+                for i in ins.key_moments {
+                    if let Some(cls) = g.plies[i].cls() {
+                        button {
+                            key: "{i}",
+                            r#type: "button",
+                            class: "flex w-full cursor-pointer items-start gap-2.5 rounded-lg bg-secondary px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent",
+                            onclick: { let mut go = go; move |_| go(i) },
+                            ClassIcon { cls }
+                            span { b { {g.plies[i].label()} } " — " {describe_move(&g.plies[i])} }
+                        }
+                    }
+                }
+            }
+        }
+        Heading { "Classificação dos lances" }
+        Table {
+            TableHeader { class: "static bg-transparent",
+                TableRow { TableHead { class: "h-8" } for name in ["Brancas", "Pretas"] { TableHead { key: "{name}", class: "h-8 w-20 text-center text-xs", "{name}" } } }
+            }
+            TableBody {
+                for (i, cls) in Class::ALL.into_iter().enumerate() {
+                    TableRow { key: "{i}",
+                        TableCell { class: "px-1.5 py-1.5",
+                            span { class: "flex items-center gap-2", ClassIcon { cls } span { style: "color:{cls.look().2}", {cls.look().0} } }
+                        }
+                        for c in Color::ALL { TableCell { key: "{c}", class: "px-1.5 py-1.5 text-center font-bold tabular-nums", "{summary.get(c).counts[i]}" } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn phase_color(accuracy: f64) -> &'static str {
+    if accuracy >= 85.0 {
+        "#81b64c"
+    } else if accuracy >= 70.0 {
+        "#f0c02e"
+    } else {
+        "#ee6b5d"
+    }
+}
+
+const fn phase_name(p: Phase) -> &'static str {
+    match p {
+        Phase::Opening => "Abertura",
+        Phase::Middlegame => "Meio-jogo",
+        Phase::Endgame => "Final",
+    }
+}
+
+#[component]
+fn AccuracyCard(color: Color, mine: bool, name: String, elo: Option<f64>, summary: Summary) -> Element {
+    let estimate = estimate_rating(&summary, elo);
+    rsx! {
+        div { class: if mine { "rounded-lg bg-secondary p-2.5 text-center outline-2 outline-primary" } else { "rounded-lg bg-secondary p-2.5 text-center" },
+            div { class: "truncate text-[13px] text-muted-foreground", Dot { color } "{name}" }
+            div { class: "text-[30px] leading-[1.4] font-extrabold", {summary.accuracy.map_or("—".into(), |a| fixed(a, 1))} }
+            div { class: "text-xs text-muted-foreground", "precisão" }
+            div { class: "mt-2 border-t pt-2 text-xs text-muted-foreground", title: "Parte do rating atual do jogador e se ajusta conforme a precisão nesta partida.",
+                "rating estimado"
+                b { class: "block text-xl text-foreground tabular-nums", {estimate.map_or("—".into(), |e| e.to_string())} }
+                match (estimate, elo) {
+                    (None, _) => rsx! { "partida curta" },
+                    (Some(e), Some(real)) => {
+                        let d = e - real;
+                        let tone = if d >= 50.0 { "text-primary" } else if d <= -50.0 { "text-[#ff7769]" } else { "" };
+                        rsx! { span { class: "tabular-nums {tone}", if d > 0.0 { "+" } "{d} vs. {real}" } }
+                    }
+                    _ => rsx! {},
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Points(items: Vec<String>, good: bool) -> Element {
+    rsx! {
+        ul { class: "grid gap-1.5",
+            for (i, t) in items.into_iter().enumerate() {
+                li { key: "{i}", class: "flex gap-2.5 rounded-lg bg-secondary px-2.5 py-2 text-sm",
+                    if good { Plus { class: "mt-0.5 size-4 flex-none text-primary" } } else { Minus { class: "mt-0.5 size-4 flex-none text-[#ff7769]" } }
+                    span { "{t}" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Tip(#[props(into)] title: String, #[props(default = "var(--primary)")] color: &'static str, children: Element) -> Element {
+    rsx! {
+        div { class: "rounded-lg border-l-4 bg-secondary px-3 py-2.5 text-sm", style: "border-left-color:{color}",
+            b { class: "mb-0.5 block", "{title}" }
+            {children}
+        }
+    }
+}
+
+#[component]
+fn EvalGraph(game: ReadSignal<Game>, at: Signal<At>) -> Element {
+    let g = game.read();
+    let n = g.plies.len().max(1);
+    let x = |i: usize| i as f64 / n as f64 * 100.0;
+    let points: String = g.evals.iter().enumerate().map(|(i, e)| format!("{i},{} ", 100.0 - e.win)).collect();
+    let mut width = use_signal(|| 1.0);
+    let current = if let At::Game(k) = at() { x(k) } else { -1.0 };
+    rsx! {
+        div {
+            class: "relative mb-4 h-[90px] cursor-pointer overflow-hidden rounded-md bg-[#403e3a]",
+            title: "Clique para ir ao lance",
+            onresize: move |e| if let Ok(size) = e.get_border_box_size() { width.set(size.width) },
+            onclick: move |e| at.set(At::Game(((e.element_coordinates().x / width() * n as f64).round() as usize).min(n))),
+            svg { class: "pointer-events-none block size-full", view_box: "0 0 {n} 100", preserve_aspect_ratio: "none",
+                polygon { points: "0,100 {points}{n},100", fill: "#f2f2f2" }
+                line { x1: "0", y1: "50", x2: "{n}", y2: "50", stroke: "#888", stroke_width: "0.6", "vector-effect": "non-scaling-stroke", stroke_dasharray: "3 3" }
+            }
+            for p in g.plies.iter() {
+                if let Some(cls) = p.cls().filter(|c| c.is_serious() || matches!(c, Class::Brilliant | Class::Great)) {
+                    span {
+                        key: "{p.index}",
+                        class: "pointer-events-none absolute size-[9px] -translate-1/2 rounded-full border-[1.5px] border-white",
+                        style: "left:{x(p.index + 1)}%;top:{100.0 - g.evals[p.index + 1].win}%;background:{cls.look().2}",
+                    }
+                }
+            }
+            span { class: "pointer-events-none absolute inset-y-0 w-0.5 bg-white/50", style: "left:{current}%" }
+        }
+    }
+}
+
+fn fmt_clock(s: f64) -> String {
+    let (h, m) = ((s / 3600.0).floor(), (s % 3600.0 / 60.0).floor());
+    let sec = if s < 20.0 { format!("{:0>4}", fixed(s % 60.0, 1)) } else { format!("{:02}", (s % 60.0).floor()) };
+    if h > 0.0 { format!("{h}:{m:02}:{sec}") } else { format!("{m}:{sec}") }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fmt_clock;
+
+    #[test]
+    fn relogio_mostra_decimos_so_no_fim() {
+        assert_eq!([3725.0, 153.9, 19.5, 7.25].map(fmt_clock), ["1:02:05", "2:33", "0:19.5", "0:07.3"]);
+    }
+}

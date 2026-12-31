@@ -209,10 +209,7 @@ impl Visitor for PgnVisitor {
 }
 
 pub fn parse_game(pgn: &str) -> Result<Game, String> {
-    let mut game = Reader::new(pgn.as_bytes())
-        .read_game(&mut PgnVisitor)
-        .map_err(|e| e.to_string())?
-        .ok_or("PGN vazio.")??;
+    let mut game = Reader::new(pgn.as_bytes()).read_game(&mut PgnVisitor).map_err(|e| e.to_string())?.ok_or("PGN vazio.")??;
 
     let clocks: Vec<f64> = pgn.split("%clk").skip(1).filter_map(parse_clock).collect();
     if clocks.len() == game.plies.len() {

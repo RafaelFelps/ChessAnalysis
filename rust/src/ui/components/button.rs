@@ -77,6 +77,7 @@ pub fn Button(
     #[props(optional)] onpointercancel: Option<EventHandler<PointerEvent>>,
     #[props(into, optional)] aria_label: Option<String>,
     #[props(into, optional)] title: Option<String>,
+    #[props(optional)] aria_pressed: Option<bool>,
     children: Element,
 ) -> Element {
     let merged_class = tw_merge!(
@@ -104,6 +105,7 @@ pub fn Button(
                 class: "{merged_class}",
                 r#type: button_type.as_deref().unwrap_or("button"),
                 disabled,
+                "aria-pressed": aria_pressed,
                 "aria-label": aria_label.as_deref(),
                 title: title.as_deref(),
                 onclick: move |e| {

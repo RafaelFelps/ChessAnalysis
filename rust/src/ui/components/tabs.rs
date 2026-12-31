@@ -16,8 +16,8 @@ pub enum TabsOrientation {
 }
 
 #[derive(Clone, Copy)]
-struct TabsCtx {
-    active: Signal<String>,
+pub struct TabsCtx {
+    pub active: Signal<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -36,11 +36,7 @@ pub fn Tabs(
     provide_context(TabsCtx { active });
 
     let is_horizontal = orientation == TabsOrientation::Horizontal;
-    let class = tw_merge!(
-        "group/tabs flex gap-2",
-        if is_horizontal { "flex-col" } else { "flex-row" },
-        class.as_deref().unwrap_or("")
-    );
+    let class = tw_merge!("group/tabs flex gap-2", if is_horizontal { "flex-col" } else { "flex-row" }, class.as_deref().unwrap_or(""));
 
     rsx! {
         div {
@@ -80,11 +76,7 @@ pub fn TabsList(
 }
 
 #[component]
-pub fn TabsTrigger(
-    #[props(into)] value: String,
-    #[props(into, optional)] class: Option<String>,
-    children: Element,
-) -> Element {
+pub fn TabsTrigger(#[props(into)] value: String, #[props(into, optional)] class: Option<String>, children: Element) -> Element {
     let TabsCtx { mut active } = use_context::<TabsCtx>();
     let list_ctx = use_context::<TabsListCtx>();
     let is_line = list_ctx.variant == TabsVariant::Line;
@@ -117,11 +109,7 @@ pub fn TabsTrigger(
 }
 
 #[component]
-pub fn TabsContent(
-    #[props(into)] value: String,
-    #[props(into, optional)] class: Option<String>,
-    children: Element,
-) -> Element {
+pub fn TabsContent(#[props(into)] value: String, #[props(into, optional)] class: Option<String>, children: Element) -> Element {
     let TabsCtx { active } = use_context::<TabsCtx>();
     let is_active = active() == value;
 

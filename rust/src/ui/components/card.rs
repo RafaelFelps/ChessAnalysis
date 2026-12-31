@@ -22,11 +22,8 @@ pub fn Card(
         CardSize::Default => "default",
         CardSize::Sm => "sm",
     };
-    let merged_class = tw_merge!(
-        "bg-card text-card-foreground flex flex-col rounded-xl border shadow-sm",
-        size_classes,
-        class.as_deref().unwrap_or("")
-    );
+    let merged_class =
+        tw_merge!("bg-card text-card-foreground flex flex-col rounded-xl border shadow-sm", size_classes, class.as_deref().unwrap_or(""));
 
     rsx! {
         div { "data-name": "Card", "data-size": data_size, class: "{merged_class}", {children} }
@@ -66,20 +63,15 @@ pub fn CardDescription(#[props(into, optional)] class: Option<String>, children:
 
 #[component]
 pub fn CardFooter(#[props(into, optional)] class: Option<String>, children: Element) -> Element {
-    let merged_class = tw_merge!(
-        "flex items-center gap-2 px-6 [[data-size=sm]_&]:px-4 [.border-t]:pt-6",
-        class.as_deref().unwrap_or("")
-    );
+    let merged_class = tw_merge!("flex items-center gap-2 px-6 [[data-size=sm]_&]:px-4 [.border-t]:pt-6", class.as_deref().unwrap_or(""));
 
     rsx! { footer { "data-name": "CardFooter", class: "{merged_class}", {children} } }
 }
 
 #[component]
 pub fn CardAction(#[props(into, optional)] class: Option<String>, children: Element) -> Element {
-    let merged_class = tw_merge!(
-        "self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:justify-self-end",
-        class.as_deref().unwrap_or("")
-    );
+    let merged_class =
+        tw_merge!("self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:justify-self-end", class.as_deref().unwrap_or(""));
 
     rsx! { div { "data-name": "CardAction", class: "{merged_class}", {children} } }
 }
@@ -93,10 +85,7 @@ pub fn CardList(#[props(into, optional)] class: Option<String>, children: Elemen
 
 #[component]
 pub fn CardItem(#[props(into, optional)] class: Option<String>, children: Element) -> Element {
-    let merged_class = tw_merge!(
-        "flex items-center [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
-        class.as_deref().unwrap_or("")
-    );
+    let merged_class = tw_merge!("flex items-center [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0", class.as_deref().unwrap_or(""));
 
     rsx! { li { "data-name": "CardItem", class: "{merged_class}", {children} } }
 }

@@ -128,12 +128,21 @@ pub fn build_insights(game: &Game, color: Color, outcome: Outcome) -> Option<Ins
                 phase_in(best)
             ));
             match worst {
-                Phase::Opening => tip("Abertura", &format!(
-                    "Revise a teoria de {}: compare seus primeiros lances com o melhor lance indicado e foque nos princípios (desenvolver peças, controlar o centro, rocar cedo).",
-                    if game.opening.is_empty() { "sua abertura" } else { &game.opening }
-                )),
-                Phase::Middlegame => tip("Meio-jogo", "No meio-jogo, antes de cada lance pergunte: qual é a ameaça do adversário? Qual é meu plano? Exercícios de tática diários ajudam a enxergar mais rápido essas oportunidades."),
-                Phase::Endgame => tip("Finais", "Estude finais fundamentais (rei e peão, finais de torre, oposição). Nos finais, ative o rei e calcule com calma — cada tempo conta."),
+                Phase::Opening => tip(
+                    "Abertura",
+                    &format!(
+                        "Revise a teoria de {}: compare seus primeiros lances com o melhor lance indicado e foque nos princípios (desenvolver peças, controlar o centro, rocar cedo).",
+                        if game.opening.is_empty() { "sua abertura" } else { &game.opening }
+                    ),
+                ),
+                Phase::Middlegame => tip(
+                    "Meio-jogo",
+                    "No meio-jogo, antes de cada lance pergunte: qual é a ameaça do adversário? Qual é meu plano? Exercícios de tática diários ajudam a enxergar mais rápido essas oportunidades.",
+                ),
+                Phase::Endgame => tip(
+                    "Finais",
+                    "Estude finais fundamentais (rei e peão, finais de torre, oposição). Nos finais, ative o rei e calcule com calma — cada tempo conta.",
+                ),
             }
         }
     }
@@ -152,11 +161,17 @@ pub fn build_insights(game: &Game, color: Color, outcome: Outcome) -> Option<Ins
             format!("{} (permitiu {}, perdendo {piece})", label(m), m.1.refutation.as_deref().unwrap_or_default())
         });
         weaknesses.push(format!("Deixou material desprotegido: {list}."));
-        tip("Checagem de segurança", "Antes de soltar a peça, faça a checagem \"xeques, capturas e ameaças\" — do ponto de vista do adversário. A maioria das capivaradas some com esse hábito de 5 segundos.");
+        tip(
+            "Checagem de segurança",
+            "Antes de soltar a peça, faça a checagem \"xeques, capturas e ameaças\" — do ponto de vista do adversário. A maioria das capivaradas some com esse hábito de 5 segundos.",
+        );
     }
     if !allowed_mate.is_empty() {
         weaknesses.push(format!("Permitiu mate forçado em {}.", join(&allowed_mate, ", ", label)));
-        tip("Segurança do rei", "Observe as casas ao redor do seu rei e as diagonais/colunas abertas apontando para ele. Lances de peão na frente do rei roque costumam criar fraquezas permanentes.");
+        tip(
+            "Segurança do rei",
+            "Observe as casas ao redor do seu rei e as diagonais/colunas abertas apontando para ele. Lances de peão na frente do rei roque costumam criar fraquezas permanentes.",
+        );
     }
     let other: Vec<Move> = blunders.iter().copied().filter(|(_, j)| j.hung_piece.is_none() && j.allowed_mate.is_none()).collect();
     if !other.is_empty() {
@@ -173,11 +188,14 @@ pub fn build_insights(game: &Game, color: Color, outcome: Outcome) -> Option<Ins
         let list = join(&misses, ", ", |m| format!("{} (o certo era {})", label(m), best_san(m.1)));
         weaknesses.push(format!("Não aproveitou {n} do adversário: {list}."));
         let forcing = misses.iter().any(|(_, j)| best_san(j).contains(['x', '+', '#']));
-        tip("Punir os erros do adversário", if forcing {
-            "Nas chances perdidas, o melhor lance era um lance forçado (xeque ou captura). Sempre que o adversário fizer um lance estranho, liste primeiro todos os xeques e capturas disponíveis."
-        } else {
-            "Quando o adversário errar, pare e procure o porquê do lance dele estar ruim — há quase sempre algo concreto a ganhar. Resolver problemas de tática treina esse reflexo."
-        });
+        tip(
+            "Punir os erros do adversário",
+            if forcing {
+                "Nas chances perdidas, o melhor lance era um lance forçado (xeque ou captura). Sempre que o adversário fizer um lance estranho, liste primeiro todos os xeques e capturas disponíveis."
+            } else {
+                "Quando o adversário errar, pare e procure o porquê do lance dele estar ruim — há quase sempre algo concreto a ganhar. Resolver problemas de tática treina esse reflexo."
+            },
+        );
     }
     let missed_mates: Vec<Move> = moves.iter().copied().filter(|(_, j)| j.missed_mate.is_some() && j.loss >= 5.0).collect();
     if !missed_mates.is_empty() {
@@ -186,9 +204,14 @@ pub fn build_insights(game: &Game, color: Color, outcome: Outcome) -> Option<Ins
     }
 
     // ----- vantagem e resiliência -----
-    if outcome != Outcome::Win && let Some(peak) = moves.iter().find(|(_, j)| j.w_after >= 85.0) {
+    if outcome != Outcome::Win
+        && let Some(peak) = moves.iter().find(|(_, j)| j.w_after >= 85.0)
+    {
         weaknesses.push(format!("Você teve posição vencedora (após {}) mas não converteu.", label(peak)));
-        tip("Converter vantagem", "Com vantagem, simplifique: troque peças (não peões), elimine o contra-jogo do adversário e evite complicações desnecessárias.");
+        tip(
+            "Converter vantagem",
+            "Com vantagem, simplifique: troque peças (não peões), elimine o contra-jogo do adversário e evite complicações desnecessárias.",
+        );
     }
     if outcome != Outcome::Loss && moves.iter().any(|(_, j)| j.w_after <= 15.0) {
         strengths.push("Ótima resiliência: virou ou salvou uma posição praticamente perdida.".into());
@@ -208,24 +231,35 @@ pub fn build_insights(game: &Game, color: Color, outcome: Outcome) -> Option<Ins
         if !panic.is_empty() {
             time_trouble = true;
             weaknesses.push(format!("{} erro(s) grave(s) com o relógio baixo ({}).", panic.len(), join(&panic, ", ", label)));
-            tip("Gestão do tempo", "Você entrou em apuros de tempo. Jogue mais rápido em posições simples e na abertura conhecida, guardando o tempo para os momentos críticos.");
+            tip(
+                "Gestão do tempo",
+                "Você entrou em apuros de tempo. Jogue mais rápido em posições simples e na abertura conhecida, guardando o tempo para os momentos críticos.",
+            );
         }
         let hasty = (avg_good.unwrap_or(0.0) * 0.5).max(2.0);
         let rushed: Vec<_> = errs.iter().filter(|(_, clock, spent)| !is_bullet && *clock >= low && *spent < hasty).collect();
         if !rushed.is_empty() {
             let list = rushed.iter().map(|(m, _, spent)| format!("{} em {}", label(m), fmt_time(*spent))).collect::<Vec<_>>().join(", ");
             weaknesses.push(format!("Lances impulsivos: {list} — erros feitos rápido demais, com tempo sobrando."));
-            tip("Momentos críticos", "Quando a posição fica tensa (trocas, ataques, peças penduradas), pare alguns segundos a mais. Você tinha tempo no relógio nesses erros.");
+            tip(
+                "Momentos críticos",
+                "Quando a posição fica tensa (trocas, ataques, peças penduradas), pare alguns segundos a mais. Você tinha tempo no relógio nesses erros.",
+            );
         }
         let last_clock = timed[timed.len() - 1].1;
         if last_clock > base * 0.5 && grave().count() >= 2 {
-            tip("Use seu tempo", &format!(
-                "Você terminou com {} no relógio e cometeu erros evitáveis. Investir esse tempo em calcular teria mudado a partida.",
-                fmt_time(last_clock)
-            ));
+            tip(
+                "Use seu tempo",
+                &format!(
+                    "Você terminou com {} no relógio e cometeu erros evitáveis. Investir esse tempo em calcular teria mudado a partida.",
+                    fmt_time(last_clock)
+                ),
+            );
         }
         if let (Some(err), Some(good)) = (mean(errs.iter().map(|t| t.2)), avg_good)
-            && !is_bullet && errs.len() >= 2 && err < good * 0.6
+            && !is_bullet
+            && errs.len() >= 2
+            && err < good * 0.6
         {
             weaknesses.push(format!(
                 "Em média, você pensou {} nos erros contra {} nos lances bons — os erros vieram da pressa.",
@@ -246,11 +280,18 @@ pub fn build_insights(game: &Game, color: Color, outcome: Outcome) -> Option<Ins
             "Você perdeu por tempo.".into()
         });
         if !time_trouble {
-            tip("Gestão do tempo", "Divida o tempo: abertura rápida, mais tempo no meio-jogo. Com pouco tempo, prefira lances simples e seguros a cálculos longos.");
+            tip(
+                "Gestão do tempo",
+                "Divida o tempo: abertura rápida, mais tempo no meio-jogo. Com pouco tempo, prefira lances simples e seguros a cálculos longos.",
+            );
         }
     } else if outcome == Outcome::Loss && lower.contains("resignation") && final_win >= 30.0 {
-        weaknesses.push(format!("Você abandonou com a posição ainda jogável ({}% de chance de vitória segundo o motor).", fixed(final_win, 0)));
-        tip("Não desista cedo", "O motor ainda via chances. Em partidas online, adversários erram com frequência — continue jogando enquanto houver recursos.");
+        weaknesses
+            .push(format!("Você abandonou com a posição ainda jogável ({}% de chance de vitória segundo o motor).", fixed(final_win, 0)));
+        tip(
+            "Não desista cedo",
+            "O motor ainda via chances. Em partidas online, adversários erram com frequência — continue jogando enquanto houver recursos.",
+        );
     } else if outcome == Outcome::Loss && lower.contains("abandon") {
         weaknesses.push("A partida terminou por abandono (você saiu ou ficou sem jogar).".into());
     }
@@ -311,7 +352,10 @@ pub fn describe_move(p: &Ply) -> String {
     let what = match j.cls {
         Class::Brilliant => {
             let idea = j.brilliant.as_ref().map(|b| b.idea.clone());
-            return format!("Brilhante! {}", idea.unwrap_or_else(|| format!("{} é um sacrifício que o motor confirma como o melhor.", p.san)));
+            return format!(
+                "Brilhante! {}",
+                idea.unwrap_or_else(|| format!("{} é um sacrifício que o motor confirma como o melhor.", p.san))
+            );
         }
         Class::Great => return format!("{} é o único lance que mantém a posição — ótimo achado.", p.san),
         Class::Forced => return format!("{} era o único lance legal.", p.san),

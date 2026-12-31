@@ -1,7 +1,10 @@
 //! Dados salvos: uma tabela SQLite (loja, chave, valor em JSON), em pasta separada da do app atual.
 use rusqlite::{Connection, OptionalExtension, Result, params};
 use serde::{Serialize, de::DeserializeOwned};
-use std::{env, path::{Path, PathBuf}};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 /// As lojas do app em JavaScript
 #[derive(Clone, Copy)]
@@ -38,7 +41,9 @@ pub fn data_dir() -> PathBuf {
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         let db = Connection::open(path)?;
-        db.execute_batch("CREATE TABLE IF NOT EXISTS kv (loja TEXT, chave TEXT, valor TEXT NOT NULL, PRIMARY KEY (loja, chave)) WITHOUT ROWID")?;
+        db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS kv (loja TEXT, chave TEXT, valor TEXT NOT NULL, PRIMARY KEY (loja, chave)) WITHOUT ROWID",
+        )?;
         Ok(Self(db))
     }
 
