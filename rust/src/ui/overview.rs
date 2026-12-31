@@ -143,7 +143,7 @@ fn Skills(skills: Vec<Skill>) -> Element {
     rsx! {
         Card { class: "gap-0 px-4 py-1",
             for s in skills.iter() {
-                div { key: "{s.name}", class: "grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-1.5 border-b py-3 md:grid-cols-[290px_1fr_60px_52px]",
+                div { key: "{s.name}", class: "grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-1.5 border-b py-3 last:border-b-0 md:grid-cols-[290px_1fr_52px]",
                     div {
                         b { class: "text-[15px]", "{s.name}" }
                         if s.name == best { span { class: "ml-2 rounded border border-current px-1.5 py-px text-[10px] font-bold text-primary uppercase", "Ponto forte" } }
@@ -154,12 +154,8 @@ fn Skills(skills: Vec<Skill>) -> Element {
                         Progress { class: "mb-1.5 bg-secondary", value: s.value.unwrap_or(0.0), max: 100.0 }
                         p { class: MUTED, "{s.fact}" }
                     }
-                    small { class: "hidden text-right text-muted-foreground md:block", if s.value.is_some() { "vale {s.weight}%" } }
                     strong { class: "text-right text-2xl tabular-nums", {s.value.map_or("—".into(), |v| fixed(v, 0))} }
                 }
-            }
-            p { class: "py-2.5 {MUTED}",
-                "A nota soma as cinco habilidades, cada uma com o seu peso. Se as suas partidas não permitem medir uma delas, ela fica de fora. Níveis: Bronze até 39, Prata 40 a 59, Ouro 60 a 74, Platina 75 a 89, Diamante a partir de 90. Erro grave é o lance que perde 10 pontos ou mais de chance de vitória, segundo o Stockfish."
             }
         }
     }
