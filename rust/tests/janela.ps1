@@ -3,8 +3,11 @@ param([string]$App, [string]$Out)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Win -Name Api -MemberDefinition @'
-[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
 '@
@@ -26,20 +29,21 @@ function Photo($name) {
 
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process $App -PassThru
-while (-not $p.MainWindowHandle -or $p.MainWindowHandle -eq 0) {
+do {
   if ($clock.Elapsed.TotalSeconds -gt 60) { throw 'A janela não abriu em 60 segundos' }
-  Start-Sleep -Milliseconds 100; $p.Refresh()
-}
+  Start-Sleep -Milliseconds 100
+  $h = [Win.Api]::FindWindow('Window Class', 'Análise de Partidas')
+} until ([Win.Api]::IsWindowVisible($h))
 "Janela aberta em $($clock.Elapsed.TotalSeconds) s"
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 "Tela: $($b.Width)x$($b.Height)"
-[void][Win.Api]::MoveWindow($p.MainWindowHandle, 0, 0, 1024, 740, $true)
-[void][Win.Api]::SetForegroundWindow($p.MainWindowHandle)
+[void][Win.Api]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1024, 720, 0x40) # sempre na frente: o console do servidor cobria a janela
+[void][Win.Api]::SetForegroundWindow($h)
 Start-Sleep 5; Photo '1-busca'
 
 Click 400 450; [System.Windows.Forms.SendKeys]::SendWait('hikaru{ENTER}')
 Start-Sleep 15; Photo '2-lista'
-Click 500 350; Start-Sleep 60; Photo '3-partida'
+Click 500 380; Start-Sleep 60; Photo '3-partida'
 [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}{RIGHT}{RIGHT}'); Start-Sleep 1; Photo '4-lances'
 
 $second = Start-Process $App -PassThru
@@ -48,6 +52,6 @@ $engine = Join-Path $env:APPDATA 'analise-de-partidas-rust/stockfish-19.exe'
 if (-not (Test-Path $engine)) { throw 'O motor não foi gravado' }
 $p.Refresh(); if ($p.HasExited) { throw 'O app fechou sozinho' }
 Get-Process stockfish-19 | Format-Table Id, CPU
-[void]$p.CloseMainWindow(); Start-Sleep 3
+[void][Win.Api]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 3
 if (Get-Process stockfish-19 -ErrorAction SilentlyContinue) { throw 'O motor ficou aberto depois de fechar o app' }
 'Tudo certo'

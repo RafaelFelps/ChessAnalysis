@@ -11,7 +11,7 @@ mod search;
 mod state;
 
 use chrono::{Datelike, Local, TimeZone};
-use dioxus::desktop::{Config, LogicalSize, WindowBuilder, use_asset_handler, wry::http::Response};
+use dioxus::desktop::{Config, LogicalSize, WindowBuilder, tao::window::Icon, use_asset_handler, wry::http::Response};
 use dioxus::prelude::*;
 use shakmaty::Color;
 
@@ -26,9 +26,17 @@ pub const TITLE: &str = "Análise de Partidas";
 
 pub fn launch() {
     let window = WindowBuilder::new().with_title(TITLE).with_inner_size(LogicalSize::new(1400.0, 900.0));
+    let icon = Icon::from_rgba(include_bytes!("../../assets/icon-64.rgba").to_vec(), 64, 64).expect("ícone de 64x64 em RGBA");
     let style = format!("<style>{}</style>", include_str!("../../assets/app.css"));
     LaunchBuilder::desktop()
-        .with_cfg(Config::new().with_window(window).with_custom_head(style).with_menu(None).with_data_directory(data_dir().join("janela")))
+        .with_cfg(
+            Config::new()
+                .with_window(window)
+                .with_icon(icon)
+                .with_custom_head(style)
+                .with_menu(None)
+                .with_data_directory(data_dir().join("janela")),
+        )
         .launch(App);
 }
 
