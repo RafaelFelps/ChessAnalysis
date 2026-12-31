@@ -1,7 +1,7 @@
 import { Chess } from '/vendor/chess.js';
 import { Engine } from './engine.js';
 import {
-  parseGame, analyzeGame, CLASSES, CLASS_ORDER, formatEval, estimateRating,
+  parseGame, CLASSES, CLASS_ORDER, formatEval, estimateRating,
   plyFromMove, evaluatePosition, classifyLineMove, packAnalysis, restoreAnalysis,
 } from './analysis.js';
 import { Board } from './board.js';
@@ -9,6 +9,7 @@ import { buildInsights, describeMove } from './insights.js';
 import {
   api, lichessApi, normalizeLichess, outcomeFor, openingName, escapeHtml, TIME_CLASS, SITE, LICHESS_SPEED,
 } from './sources.js';
+import { AnalysisQueue } from './jobs.js';
 import { initProfile } from './profile.js';
 import { dbGet, dbPut } from './profile-data.js';
 
@@ -27,6 +28,7 @@ const state = (window.appState = {
   filter: 'all',
   game: null,
   fromProfile: false, // a partida aberta veio da aba Perfil (o botão voltar retorna para lá)
+  analysisOpen: false, // a aba de onde a partida veio volta para ela, e não para a lista
   gameUser: '', // nick do dono da partida aberta
   ply: 0,
   flipped: false,
@@ -34,7 +36,6 @@ const state = (window.appState = {
   enginePromise: null,
   engineKind: null,
   runId: 0,
-  analyzing: false,
   marks: {}, // setas/círculos do usuário por lance
   lines: [], // variantes criadas pelo usuário (ficam salvas enquanto a partida está aberta)
   line: null, // variante onde o usuário está agora (null = na partida)
@@ -81,6 +82,7 @@ $('searchForm').addEventListener('submit', async (e) => {
   try {
     await (state.platform === 'lichess' ? loadLichessPlayer(username) : loadPlayer(username));
     try { localStorage.setItem('lastUser:' + state.platform, username); } catch {}
+    if (!state.fromProfile) state.analysisOpen = false;
     show('gamesView');
   } catch (err) {
     $('searchError').textContent = err.message;
@@ -282,13 +284,14 @@ function renderGameList() {
         <div class="tc"><b>${formatTc(g.time_control)}</b>${TIME_CLASS[g.time_class] || g.time_class}</div>
         <div class="who">
           <div><span class="dot ${meWhite ? 'w' : 'b'}" title="Você jogou de ${meWhite ? 'brancas' : 'pretas'}"></span>vs <b>${escapeHtml(opp.username)}</b> <span class="muted">(${opp.rating})</span> <span class="muted small">· você ${me.rating}, de ${meWhite ? 'brancas' : 'pretas'}</span></div>
-          <div class="opening">${escapeHtml(openingName(g))}</div>
+          <div class="opening"><span class="job-tag" hidden></span>${escapeHtml(openingName(g))}</div>
         </div>
         <span class="result-pill">${out === 'win' ? 'Vitória' : out === 'loss' ? 'Derrota' : 'Empate'}</span>
         <span class="date">${date}</span>
       </li>`;
     })
     .join('');
+  renderJobTags();
   if (!list.length && state.games.length) $('gamesStatus').textContent = 'Nenhuma partida nesse ritmo — tente carregar partidas mais antigas.';
 }
 
@@ -313,8 +316,7 @@ function engineLabel(e) {
 }
 
 // O mesmo motor atende a análise da partida e as linhas de teste (as buscas entram numa fila)
-function getEngine() {
-  const kind = $('engineSel').value;
+function getEngine(kind = $('engineSel').value) {
   if (state.enginePromise && state.engineKind === kind) return state.enginePromise;
   dropEngine();
   state.engineKind = kind;
@@ -338,10 +340,9 @@ function dropEngine() {
   state.enginePromise = null;
 }
 
-// keepView: mantém lance atual, orientação e setas (usado ao reanalisar)
-// username/ply/fromProfile: usados pela aba Perfil para abrir a partida de um jogador num lance específico
-// ready: análise já feita pelo perfil, usada quando não há uma completa guardada
-async function openGame(raw, { keepView = false, username = state.username, ply = 0, fromProfile = false, ready = null } = {}) {
+const analysisKey = (raw, username) => `${raw.url}|${username}`;
+
+function buildGame(raw, username) {
   const game = parseGame(raw.pgn);
   game.raw = raw;
   game.timeClass = raw.time_class;
@@ -350,16 +351,29 @@ async function openGame(raw, { keepView = false, username = state.username, ply 
   game.outcome = outcomeFor(raw, username);
   // o PGN do Lichess só diz "Normal"/"Time forfeit"; usamos a descrição montada a partir do status
   if (raw.termination) game.headers.Termination = raw.termination;
+  return game;
+}
+
+// keepView: mantém lance atual, orientação e setas (usado ao reanalisar)
+// username/ply/fromProfile: usados pela aba Perfil para abrir a partida de um jogador num lance específico
+// ready: análise já feita pelo perfil, usada quando não há uma completa guardada
+async function openGame(raw, { keepView = false, username = state.username, ply = 0, fromProfile = false, ready = null } = {}) {
+  closeLine();
+  // a partida que estava aberta pode seguir em análise: guarda onde o usuário estava nela
+  if (state.game) state.game.view = { ply: state.ply, marks: state.marks, lines: state.lines, flipped: state.flipped };
+
+  const job = keepView ? null : queue.find(analysisKey(raw, username));
+  const game = job ? job.game : buildGame(raw, username);
   state.game = game;
   state.gameUser = username;
-  closeLine();
   if (!keepView) {
+    const view = game.view || { ply: 0, marks: {}, lines: [], flipped: game.myColor === 'b' };
     state.fromProfile = fromProfile;
     $('backBtn').textContent = fromProfile ? '← Perfil' : '← Partidas';
-    state.ply = Math.min(ply, game.plies.length);
-    state.marks = {};
-    state.lines = [];
-    state.flipped = game.myColor === 'b';
+    state.ply = Math.min(ply || view.ply, game.plies.length);
+    state.marks = view.marks;
+    state.lines = view.lines;
+    state.flipped = view.flipped;
   } else {
     // reanálise: as variantes ficam, mas são avaliadas de novo quando visitadas
     for (const l of state.lines) {
@@ -373,12 +387,16 @@ async function openGame(raw, { keepView = false, username = state.username, ply 
   $('summaryTab').innerHTML = '';
   $('movesTab').innerHTML = '';
   $('moveInfo').hidden = true;
-  $('progress').hidden = false;
-  if (!keepView) show('analysisView');
-  renderMoveList();
-  update();
-
   const runId = ++state.runId;
+  if (game.evals) showAnalysis();
+  else {
+    renderProgress();
+    renderMoveList();
+    update();
+  }
+  if (!keepView) showOpenGame();
+  if (job) return;
+
   const depth = Number($('depthSel').value);
   const kind = $('engineSel').value;
   if (!keepView) {
@@ -390,36 +408,141 @@ async function openGame(raw, { keepView = false, username = state.username, ply 
       return;
     }
   }
-  state.analyzing = true;
-  const started = performance.now();
-  try {
-    $('progressText').textContent = 'Carregando o Stockfish…';
-    $('progressFill').style.width = '0%';
-    const engine = await getEngine();
-    const result = await analyzeGame(
-      game,
-      engine,
-      depth,
-      (done, total) => {
-        if (runId !== state.runId) return;
-        const pct = (done / total) * 100;
-        const elapsed = (performance.now() - started) / 1000;
-        const eta = done > 2 ? Math.round((elapsed / done) * (total - done)) : null;
-        $('progressFill').style.width = pct + '%';
-        $('progressText').textContent = `Analisando posição ${done} de ${total} (profundidade ${depth} · ${engineLabel(engine)})${eta != null ? ` · ~${eta}s restantes` : ''}`;
-      },
-      () => runId !== state.runId
-    );
-    if (!result || runId !== state.runId) return;
-    game.analysisInfo = `${engineLabel(engine)} · profundidade ${depth} · ${Math.round((performance.now() - started) / 1000)}s`;
-    state.analyzing = false;
-    showAnalysis();
-    dbPut('analyses', raw.url, { ...packAnalysis(game), kind, depth, info: game.analysisInfo })
-      .catch((err) => console.warn('Análise não guardada:', err));
-  } catch (err) {
-    console.error(err);
-    if (runId === state.runId) $('progressText').textContent = 'Falha na análise: ' + err.message;
+  queue.add({ key: analysisKey(raw, username), game, kind, depth, username, fromProfile });
+  renderJobs();
+}
+
+// Mostra a partida aberta (state.game) e passa a análise dela para a frente da fila
+function showOpenGame() {
+  state.analysisOpen = true;
+  show('analysisView');
+  const job = openJob();
+  if (job) {
+    queue.prioritize(job);
+    if (job.status !== 'running') queue.remove(job); // já terminou: o aviso cumpriu o papel
   }
+  renderJobs();
+  update();
+}
+
+// ---------------- análises em segundo plano ----------------
+const queue = new AnalysisQueue({
+  getEngine: (kind) => {
+    const swap = state.enginePromise && state.engineKind !== kind;
+    const engine = getEngine(kind);
+    if (swap) analyseLine(); // a variante aberta usava o motor trocado
+    return engine;
+  },
+  dropEngine,
+  onChange: () => renderJobs(),
+  onFinish: (job) => {
+    const { game, kind, depth } = job;
+    const open = state.game === game;
+    if (job.status === 'done') {
+      game.analysisInfo = `${engineLabel(job.engine)} · profundidade ${depth} · ${Math.round(job.ms / 1000)}s`;
+      dbPut('analyses', game.raw.url, { ...packAnalysis(game), kind, depth, info: game.analysisInfo })
+        .catch((err) => console.warn('Análise não guardada:', err));
+      if (open) showAnalysis();
+    } else {
+      game.stopped = 'Falha na análise: ' + job.error;
+    }
+    if (open && !$('analysisView').hidden) queue.remove(job);
+  },
+});
+
+const openJob = () => queue.jobs.find((j) => j.game === state.game);
+
+function cancelJob(job) {
+  if (job.status === 'running') job.game.stopped = 'Análise interrompida. Clique em "Analisar novamente" para refazer.';
+  queue.remove(job);
+}
+
+function jobLabel(job) {
+  if (job.status === 'done') return 'Análise pronta';
+  if (job.status === 'error') return 'Análise falhou';
+  if (queue.first() !== job) return 'Na fila';
+  return `Analisando ${Math.floor((job.done / job.total) * 100)}%`;
+}
+
+function renderJobs() {
+  renderProgress();
+  renderJobsBar();
+  renderJobTags();
+}
+
+// Cartão de andamento na tela da partida
+function renderProgress() {
+  const game = state.game;
+  if (!game) return;
+  $('progress').hidden = !!game.evals;
+  const job = openJob();
+  const running = !!job && job.status === 'running';
+  $('progressTrack').hidden = $('stopBtn').hidden = $('progressNote').hidden = !running;
+  if (!running) {
+    $('progressText').textContent = game.stopped || 'Carregando…';
+    return;
+  }
+  const { done, total, ms, depth, engine } = job;
+  $('progressFill').style.width = (done / total) * 100 + '%';
+  const eta = done > 2 ? ` · ~${Math.round((ms / 1000 / done) * (total - done))}s restantes` : '';
+  $('progressText').textContent = engine
+    ? `Analisando posição ${done} de ${total} (profundidade ${depth} · ${engineLabel(engine)})${eta}`
+    : 'Carregando o Stockfish…';
+}
+
+// Faixa abaixo do topo com as análises que não estão na tela. Cada item é criado uma vez e só
+// atualizado depois: recriar durante um clique faria o clique se perder.
+const jobEls = new Map();
+function renderJobsBar() {
+  const onScreen = $('analysisView').hidden ? null : state.game;
+  const list = queue.jobs.filter((j) => j.game !== onScreen);
+  for (const [job, el] of jobEls) {
+    if (list.includes(job)) continue;
+    el.remove();
+    jobEls.delete(job);
+  }
+  for (const job of list) {
+    let el = jobEls.get(job);
+    if (!el) {
+      const { raw, myColor } = job.game;
+      const opp = (myColor === 'w' ? raw.black : raw.white).username;
+      el = document.createElement('div');
+      el.className = 'job';
+      el.innerHTML = `
+        <button type="button" class="job-open"><b></b> <span>vs ${escapeHtml(opp)}</span></button>
+        <button type="button" class="job-close">×</button>
+        <div class="job-fill"></div>`;
+      el.querySelector('.job-open').onclick = () => openJobGame(job);
+      el.querySelector('.job-close').onclick = () => cancelJob(job);
+      $('jobsBar').append(el);
+      jobEls.set(job, el);
+    }
+    const running = job.status === 'running';
+    el.classList.toggle('done', job.status === 'done');
+    el.classList.toggle('failed', job.status === 'error');
+    el.querySelector('b').textContent = jobLabel(job);
+    el.querySelector('.job-open').title = 'Abrir esta partida';
+    const close = el.querySelector('.job-close');
+    close.title = running ? 'Cancelar a análise' : 'Dispensar o aviso';
+    close.setAttribute('aria-label', close.title);
+    el.querySelector('.job-fill').style.width = running ? (job.done / job.total) * 100 + '%' : '0';
+  }
+  $('jobsBar').hidden = !list.length;
+}
+
+function openJobGame(job) {
+  if (job.game === state.game) return showOpenGame();
+  openGame(job.game.raw, { username: job.username, fromProfile: job.fromProfile });
+}
+
+// Andamento ao lado das partidas da lista
+function renderJobTags() {
+  document.querySelectorAll('#gameList .game').forEach((li) => {
+    const job = queue.find(analysisKey(state.games[Number(li.dataset.i)], state.username));
+    const tag = li.querySelector('.job-tag');
+    tag.hidden = !job;
+    tag.textContent = job ? jobLabel(job) : '';
+  });
 }
 
 function showAnalysis() {
@@ -439,38 +562,47 @@ async function savedAnalysis(raw, want) {
   }
 }
 
-function stopAnalysis() {
-  // interrompe a análise em andamento recriando o motor
-  if (state.analyzing) dropEngine();
-  state.runId++;
-  state.analyzing = false;
-}
-
+// Volta para a lista (ou o perfil); a análise em andamento continua em segundo plano
 function leaveAnalysis() {
-  stopAnalysis();
   closeLine();
+  state.analysisOpen = false;
   show(state.fromProfile ? 'profileView' : state.games.length ? 'gamesView' : 'searchView');
+  renderJobs();
 }
 
 // Refaz a análise da partida aberta com o motor/profundidade selecionados agora
 $('reanalyzeBtn').addEventListener('click', () => {
   if (!state.game) return;
-  stopAnalysis();
-  openGame(state.game.raw, { keepView: true, username: state.gameUser });
+  const job = openJob();
+  if (job) queue.remove(job);
+  openGame(state.game.raw, { keepView: true, username: state.gameUser, fromProfile: state.fromProfile });
+});
+$('stopBtn').addEventListener('click', () => {
+  const job = openJob();
+  if (job) cancelJob(job);
 });
 $('backBtn').addEventListener('click', leaveAnalysis);
 $('homeBtn').addEventListener('click', () => {
   if (!$('analysisView').hidden) leaveAnalysis();
   show('searchView');
 });
+
+// Cada aba lembra a partida aberta nela. Clicar na aba já ativa volta para a lista (ou o perfil).
+function goToTab(isProfile, showTab) {
+  const here = state.fromProfile === isProfile;
+  if (!$('analysisView').hidden && here) return leaveAnalysis();
+  if (state.analysisOpen && here) return showOpenGame();
+  showTab();
+  renderJobs();
+}
 $('navGames').addEventListener('click', () => {
-  if (!$('analysisView').hidden) leaveAnalysis();
-  show(state.games.length ? 'gamesView' : 'searchView');
+  goToTab(false, () => show(state.games.length ? 'gamesView' : 'searchView'));
 });
 $('navProfile').addEventListener('click', () => {
-  if (!$('analysisView').hidden) leaveAnalysis();
-  profile.open(state.username ? { platform: state.platform, username: state.username } : null);
-  show('profileView');
+  goToTab(true, () => {
+    profile.open(state.username ? { platform: state.platform, username: state.username } : null);
+    show('profileView');
+  });
 });
 const profile = initProfile({
   openGame: (raw, username, ply, ready) => openGame(raw, { username, ply, ready, fromProfile: true }),
