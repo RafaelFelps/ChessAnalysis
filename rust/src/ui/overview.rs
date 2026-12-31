@@ -236,8 +236,8 @@ fn RatingCard(ratings: Vec<(String, Vec<RatingPoint>)>) -> Element {
                         span { class: "pointer-events-none absolute size-3 -translate-1/2 rounded-full border-2 border-card bg-primary", style: "left:{x(i)}%;top:{y(p.rating)}%" }
                         span {
                             class: "pointer-events-none absolute -top-2 rounded-md bg-foreground px-2 py-0.5 text-xs whitespace-nowrap text-background",
-                            // do lado com mais espaço
-                            style: if x(i) < 50.0 { "left:calc({x(i)}% + 10px)" } else { "right:calc({100.0 - x(i)}% + 10px)" },
+                            // do lado com mais espaço; o Dioxus não apaga a propriedade que some, então o outro lado volta para auto
+                            style: if x(i) < 50.0 { "left:calc({x(i)}% + 10px);right:auto" } else { "left:auto;right:calc({100.0 - x(i)}% + 10px)" },
                             b { "{p.rating}" } " · vs {p.opponent} · {date(p.end_time, true)}"
                         }
                     }
