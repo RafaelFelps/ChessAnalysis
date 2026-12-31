@@ -1,7 +1,7 @@
 {
   "name": "chess-analysis",
   "productName": "Análise de Partidas",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Análise de partidas do chess.com e do Lichess com Stockfish",
   "author": "Rafael Felipe da Silva",
   "homepage": "https://github.com/RafaelFelps/ChessAnalysis",

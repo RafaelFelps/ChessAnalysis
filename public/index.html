@@ -45,6 +45,9 @@
     </div>
   </header>
 
+  <!-- Análises que continuam fora da tela -->
+  <section class="jobs" id="jobsBar" aria-label="Análises em segundo plano" hidden></section>
+
   <!-- Tela 1: busca -->
   <main id="searchView" class="view">
     <section class="hero">
@@ -116,8 +119,9 @@
         <a id="gameLink" target="_blank" rel="noopener" class="muted small">ver no chess.com ↗</a>
       </div>
       <div id="progress" class="progress-card">
-        <div class="muted" id="progressText">Carregando motor…</div>
-        <div class="progress"><div id="progressFill"></div></div>
+        <div class="progress-row"><span class="muted" id="progressText"></span><button type="button" class="ghost small" id="stopBtn">Parar</button></div>
+        <div class="progress" id="progressTrack"><div id="progressFill"></div></div>
+        <p class="muted small" id="progressNote">Pode trocar de aba ou abrir outra partida: a análise continua em segundo plano.</p>
       </div>
       <div id="lineBox" class="line-box" hidden></div>
       <div id="moveInfo" class="move-info" hidden></div>
@@ -149,7 +153,7 @@
       <div id="pfSaved"></div>
       <div id="pfOptions" class="pf-card" hidden></div>
       <div id="pfProgress" class="progress-card" hidden>
-        <div class="pf-progress-row"><span class="muted" id="pfProgressText"></span><button type="button" class="ghost small" id="pfStop">Parar</button></div>
+        <div class="progress-row"><span class="muted" id="pfProgressText"></span><button type="button" class="ghost small" id="pfStop">Parar</button></div>
         <div class="progress"><div id="pfProgressFill"></div></div>
         <p class="muted small" id="pfProgressNote">Você pode parar quando quiser: as partidas já analisadas ficam salvas e não são refeitas.</p>
       </div>
