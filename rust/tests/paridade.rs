@@ -1,0 +1,122 @@
+//! O cálculo em Rust precisa dar o mesmo que o app em JavaScript, com as mesmas respostas do motor.
+//! As saídas esperadas vêm de tests/paridade/gerar.mjs.
+use analise_de_partidas::{
+    analysis::{Class, analyze_game, estimate_rating, restore_analysis},
+    engine::Search,
+    game::{Game, Phase, fen, parse_game},
+    insights::{build_insights, describe_move},
+    sources::{RawGame, opening_name, outcome_for},
+};
+use serde_json::{Map, Value, json};
+use shakmaty::Color;
+use std::{collections::HashMap, io};
+
+const PARTIDAS: &str = include_str!("paridade/partidas.json");
+const ESPERADO: &str = include_str!("paridade/esperado.json");
+const PHASES: [(Phase, &str); 3] = [(Phase::Opening, "opening"), (Phase::Middlegame, "middlegame"), (Phase::Endgame, "endgame")];
+
+/// Igual, com folga só para o último algarismo dos números quebrados. `undefined` no JavaScript some do JSON e vale nulo.
+fn assert_same(got: &Value, want: &Value, path: &str) {
+    match (got, want) {
+        (Value::Number(a), Value::Number(b)) => {
+            let (a, b) = (a.as_f64().unwrap(), b.as_f64().unwrap());
+            assert!((a - b).abs() < 1e-9, "{path}: {a} em Rust, {b} em JavaScript");
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            assert_eq!(a.len(), b.len(), "{path}: {got} em Rust, {want} em JavaScript");
+            a.iter().zip(b).enumerate().for_each(|(i, (a, b))| assert_same(a, b, &format!("{path}[{i}]")));
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            for key in a.keys().chain(b.keys()) {
+                let get = |m: &Map<String, Value>| m.get(key).cloned().unwrap_or(Value::Null);
+                assert_same(&get(a), &get(b), &format!("{path}.{key}"));
+            }
+        }
+        _ => assert_eq!(got, want, "{path}"),
+    }
+}
+
+fn phase_name(phase: Phase) -> &'static str {
+    PHASES.iter().find(|p| p.0 == phase).unwrap().1
+}
+
+fn plies(g: &Game) -> Value {
+    let role = |r: Option<shakmaty::Role>| r.map(|r| r.char().to_string());
+    g.plies
+        .iter()
+        .map(|p| {
+            let j = p.judged.as_ref().unwrap();
+            let is_error = j.cls.is_error();
+            let best = j.best_san.clone().unwrap_or_default();
+            json!({
+                "san": p.san, "uci": p.uci, "from": p.from.to_string(), "to": p.to.to_string(), "piece": role(Some(p.piece)), "color": p.color.char().to_string(),
+                "captured": role(p.captured), "promotion": role(p.promotion), "fenAfter": fen(&p.after), "moveNumber": p.move_number,
+                "phase": phase_name(p.phase), "legalCount": p.legal_count, "clock": p.clock, "timeSpent": p.time_spent,
+                "cls": j.cls, "wBefore": j.w_before, "wAfter": j.w_after, "loss": j.loss, "accuracy": j.accuracy, "isBest": j.is_best,
+                "bestUci": g.evals[p.index].best, "bestSan": j.best_san, "bestLine": j.best_line,
+                "refutation": j.refutation, "hungPiece": role(j.hung_piece), "allowedMate": j.allowed_mate, "missedMate": j.missed_mate,
+                "bestWasCapture": is_error.then(|| best.contains('x')), "bestWasCheck": is_error.then(|| best.contains(['+', '#'])),
+                "brilliantIdea": j.brilliant.as_ref().map(|b| &b.idea), "brilliantLine": j.brilliant.as_ref().map(|b| &b.line),
+                "texto": describe_move(p),
+            })
+        })
+        .collect()
+}
+
+fn side(g: &Game, raw: &RawGame, color: Color) -> Value {
+    let player = color.fold_wb(&raw.white, &raw.black);
+    let outcome = outcome_for(raw, &player.username.to_lowercase());
+    let s = g.summary.as_ref().unwrap().get(color);
+    let i = build_insights(g, color, outcome).unwrap();
+    let counts: Map<String, Value> =
+        Class::ALL.iter().zip(s.counts).map(|(c, n)| (json!(c).as_str().unwrap().into(), json!(n))).collect();
+    let phases: Map<String, Value> =
+        s.phases.iter().map(|p| (phase_name(p.phase).into(), json!({ "moves": p.moves, "accuracy": p.accuracy }))).collect();
+    json!({
+        "accuracy": s.accuracy, "counts": counts, "phases": phases, "rating": estimate_rating(s, player.rating), "outcome": outcome,
+        "insights": {
+            "headline": i.headline, "strengths": i.strengths, "weaknesses": i.weaknesses,
+            "tips": i.tips.iter().map(|t| json!({ "title": t.title, "text": t.text })).collect::<Vec<_>>(),
+            "termination": i.termination, "keyMoments": i.key_moments, "turningPoint": i.turning_point,
+        }
+    })
+}
+
+#[tokio::test]
+async fn calculo_igual_ao_do_javascript() {
+    let raws: Vec<RawGame> = serde_json::from_str(PARTIDAS).unwrap();
+    let mut want: Value = serde_json::from_str(ESPERADO).unwrap();
+    let depth = want["depth"].as_u64().unwrap() as u32;
+    let motor: HashMap<String, Search> = serde_json::from_value(want["motor"].take()).unwrap();
+    let want = want["partidas"].as_array().unwrap();
+    assert_eq!(raws.len(), want.len());
+
+    for (raw, want) in raws.iter().zip(want) {
+        let mut g = parse_game(raw.pgn.as_ref().unwrap()).unwrap();
+        g.time_class = raw.time_class.clone();
+        g.opening = opening_name(raw);
+        if let Some(t) = &raw.termination {
+            g.headers.insert("Termination".into(), t.clone());
+        }
+        let analyse = async |fen: String, _| motor.get(&fen).cloned().ok_or_else(|| io::Error::other(format!("o JavaScript não pediu {fen}")));
+        analyze_game(&mut g, depth, analyse, |_, _| {}).await.unwrap();
+        let got = json!({
+            "url": raw.url, "opening": g.opening, "baseTime": g.base_time,
+            "evals": g.evals.iter().map(|e| {
+                // o JavaScript só grava o que se aplica
+                let mut v = json!(e);
+                if !e.terminal { v.as_object_mut().unwrap().remove("terminal"); }
+                v
+            }).collect::<Vec<_>>(),
+            "plies": plies(&g), "w": side(&g, raw, Color::White), "b": side(&g, raw, Color::Black),
+        });
+        assert_same(&got, want, &raw.url);
+
+        // uma análise guardada volta igual, sem o motor
+        let brilliants = g.plies.iter().filter_map(|p| Some((p.index, p.judged.as_ref()?.brilliant.clone()?))).collect();
+        let mut again = Game { evals: vec![], summary: None, ..g.clone() };
+        again.plies.iter_mut().for_each(|p| p.judged = None);
+        restore_analysis(&mut again, g.evals.clone(), brilliants).unwrap();
+        assert_eq!(again, g);
+    }
+}

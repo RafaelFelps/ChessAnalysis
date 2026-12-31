@@ -1,0 +1,62 @@
+@import "tailwindcss" source(none);
+@source "./src/**/*.rs";
+@custom-variant dark (&:is(.dark *));
+
+/* Tokens do RustUI com as cores do app atual */
+:root {
+  --radius: 0.625rem;
+  --background: #1f1e1c;
+  --foreground: #ecebe8;
+  --card: #2a2926;
+  --card-foreground: #ecebe8;
+  --primary: #81b64c;
+  --primary-foreground: #ffffff;
+  --secondary: #33312e;
+  --secondary-foreground: #ecebe8;
+  --muted: #33312e;
+  --muted-foreground: #9e9b95;
+  --accent: #3d3b37;
+  --accent-foreground: #ecebe8;
+  --destructive: #ca3431;
+  --destructive-foreground: #ffffff;
+  --border: #3d3b37;
+  --input: #3d3b37;
+  --ring: #81b64c;
+}
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; font-family: "Segoe UI", system-ui, sans-serif; }
+}
+
+/* Tabuleiro: mesmas cores e proporções do app atual */
+.board { position: relative; flex: 1; aspect-ratio: 1; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); border-radius: 4px; overflow: hidden; user-select: none; }
+.sq { position: relative; padding: 0; border: 0; background: #739552; }
+.sq.light { background: #ebecd0; }
+.sq.hl { box-shadow: inset 0 0 0 100px rgba(255, 255, 51, .45); }
+.sq.sel { box-shadow: inset 0 0 0 100px rgba(20, 85, 30, .5); }
+.sq img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sq .hint { position: absolute; inset: 36%; border-radius: 50%; background: rgba(0, 0, 0, .18); }
+.sq .hint.capture { inset: 4%; background: none; border: 5px solid rgba(0, 0, 0, .18); }

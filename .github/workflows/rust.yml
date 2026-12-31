@@ -1,0 +1,30 @@
+# Testes do port para Rust. Não publica nada: as Releases continuam saindo só do release.yml, pela main.
+name: Rust
+
+on:
+  push:
+    branches: [feat/port-rust]
+    paths: ['rust/**', 'public/pieces/**', '.github/workflows/rust.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked

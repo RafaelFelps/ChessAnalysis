@@ -1,0 +1,287 @@
+[
+ {
+  "platform": "lichess",
+  "url": "https://exemplo.test/1",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas1\"]\n[Black \"Pretas1\"]\n[Result \"0-1\"]\n[WhiteElo \"1371\"]\n[BlackElo \"1420\"]\n[TimeControl \"600+0\"]\n[Termination \"Normal\"]\n\n1. e4 { [%clk 0:10:00] } e5 { [%clk 0:10:00] } 2. Qh5 { [%clk 0:09:57] } Nc6 { [%clk 0:09:58] } 3. c3 { [%clk 0:09:56] } g6 { [%clk 0:09:53] } 4. Qf3 { [%clk 0:09:54] } Nf6 { [%clk 0:09:51] } 5. d3 { [%clk 0:09:53] } Bg7 { [%clk 0:09:47] } 6. Bg5 { [%clk 0:09:50] } O-O { [%clk 0:09:44] } 7. Bxf6 { [%clk 0:09:49] } Qxf6 { [%clk 0:09:42] } 8. Qxf6 { [%clk 0:09:48] } Bxf6 { [%clk 0:09:40] } 9. h3 { [%clk 0:09:46] } b6 { [%clk 0:09:24] } 10. Be2 { [%clk 0:09:43] } Ba6 { [%clk 0:09:17] } 11. Nf3 { [%clk 0:09:38] } Nd8 { [%clk 0:09:09] } 12. O-O { [%clk 0:09:34] } Ne6 { [%clk 0:09:09] } 13. Nbd2 { [%clk 0:09:30] } Nf4 { [%clk 0:09:06] } 14. Ne1 { [%clk 0:09:23] } Nxe2+ { [%clk 0:09:02] } 15. Kh2 { [%clk 0:09:22] } Nf4 { [%clk 0:08:52] } 16. g3 { [%clk 0:09:13] } Nxd3 { [%clk 0:08:37] } 17. Nxd3 { [%clk 0:09:11] } Bxd3 { [%clk 0:08:36] } 18. Rfe1 { [%clk 0:09:10] } Ba6 { [%clk 0:08:26] } 19. Nf3 { [%clk 0:09:08] } d6 { [%clk 0:08:21] } 20. a3 { [%clk 0:09:05] } c5 { [%clk 0:08:17] } 21. b3 { [%clk 0:09:04] } Bb7 { [%clk 0:08:10] } 22. Rad1 { [%clk 0:09:00] } Rad8 { [%clk 0:08:05] } 23. c4 { [%clk 0:08:58] } a6 { [%clk 0:08:02] } 24. a4 { [%clk 0:08:56] } b5 { [%clk 0:07:58] } 25. axb5 { [%clk 0:08:53] } axb5 { [%clk 0:07:56] } 26. cxb5 { [%clk 0:08:52] } Rb8 { [%clk 0:07:51] } 27. Rxd6 { [%clk 0:08:49] } Bg7 { [%clk 0:07:32] } 28. b6 { [%clk 0:08:33] } Rfd8 { [%clk 0:07:23] } 29. Red1 { [%clk 0:08:31] } Rxd6 { [%clk 0:07:16] } 30. Rxd6 { [%clk 0:08:29] } Bxe4 { [%clk 0:07:13] } 31. Nd2 { [%clk 0:08:26] } Bb7 { [%clk 0:06:57] } 32. Nc4 { [%clk 0:08:18] } Ra8 { [%clk 0:06:54] } 33. Rd7 { [%clk 0:08:11] } Be4 { [%clk 0:06:39] } 34. b7 { [%clk 0:08:04] } Ra1 { [%clk 0:06:27] } 35. b8=Q+ { [%clk 0:07:59] } Bf8 { [%clk 0:06:25] } 36. Rd8 { [%clk 0:07:42] } Rh1# { [%clk 0:06:22] } 0-1",
+  "time_class": "rapid",
+  "time_control": "600+0",
+  "end_time": 1559347212,
+  "white": {
+   "username": "Brancas1",
+   "rating": 1371,
+   "result": "checkmated"
+  },
+  "black": {
+   "username": "Pretas1",
+   "rating": 1420,
+   "result": "win"
+  },
+  "openingName": "King's Pawn Game: Wayward Queen Attack",
+  "termination": "Pretas1 won by checkmate",
+  "status": "mate"
+ },
+ {
+  "url": "https://exemplo.test/2",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas2\"]\n[Black \"Pretas2\"]\n[Result \"1-0\"]\n[WhiteElo \"1828\"]\n[BlackElo \"1796\"]\n[TimeControl \"600\"]\n[Termination \"Brancas2 won by resignation\"]\n\n1. e4 { [%clk 0:10:00] } 1... g6 { [%clk 0:10:00] } 2. d4 { [%clk 0:09:52] } 2... Bg7 { [%clk 0:09:59] } 3. Nf3 { [%clk 0:09:50] } 3... d6 { [%clk 0:09:46] } 4. h3 { [%clk 0:09:48] } 4... Nf6 { [%clk 0:09:40] } 5. Nc3 { [%clk 0:09:43] } 5... Nbd7? { [%clk 0:09:39] } 6. Be2? { [%clk 0:09:31] } 6... O-O { [%clk 0:09:14] } 7. O-O { [%clk 0:09:28] } 7... e5 { [%clk 0:09:13] } 8. dxe5 { [%clk 0:09:23] } 8... Nxe5 { [%clk 0:09:12] } 9. Nxe5 { [%clk 0:09:22] } 9... dxe5 { [%clk 0:09:12] } 10. Qxd8 { [%clk 0:09:21] } 10... Rxd8 { [%clk 0:09:11] } 11. Bg5 { [%clk 0:09:20] } 11... Rd6 { [%clk 0:09:05] } 12. Rad1 { [%clk 0:09:17] } 12... Ne8 { [%clk 0:09:02] } 13. Nd5 { [%clk 0:08:43] } 13... f6?! { [%clk 0:08:54] } 14. Be3?! { [%clk 0:08:27] } 14... Be6 { [%clk 0:08:43] } 15. Bc5 { [%clk 0:08:01] } 15... Rd7 { [%clk 0:08:03] } 16. Bc4 { [%clk 0:07:49] } 16... Kf7? { [%clk 0:07:15] } 17. Bb3? { [%clk 0:06:49] } 17... c6?? { [%clk 0:06:00] } 18. Ne3?? { [%clk 0:06:31] } 18... Rxd1?! { [%clk 0:05:29] } 19. Rxd1 { [%clk 0:06:27] } 19... b6?? { [%clk 0:05:08] } 20. Rd7+ { [%clk 0:06:17] } 20... Kg8 { [%clk 0:05:03] } 21. Bxe6+ { [%clk 0:06:15] } 21... Kh8 { [%clk 0:04:56] } 22. Ba3 { [%clk 0:05:45] } 22... a5 { [%clk 0:04:40] } 23. Nc4 { [%clk 0:05:39] } 23... b5 { [%clk 0:04:35] } 24. Nd6? { [%clk 0:04:58] } 24... b4 { [%clk 0:04:29] } 25. Nf7+ { [%clk 0:04:36] } 25... Kg8 { [%clk 0:04:25] } 26. Nxe5+ { [%clk 0:04:35] } 26... Kf8?? { [%clk 0:04:20] } 27. Rf7+ { [%clk 0:04:32] } 27... Kg8 { [%clk 0:04:17] } 28. Ra7+ { [%clk 0:04:26] } 28... Kh8 { [%clk 0:04:12] } 29. Nf7+ { [%clk 0:04:19] } 29... Kg8 { [%clk 0:04:11] } 30. Rxa8 { [%clk 0:04:14] } 1-0",
+  "time_class": "rapid",
+  "time_control": "600",
+  "end_time": 1559347213,
+  "white": {
+   "username": "Brancas2",
+   "rating": 1828,
+   "result": "win"
+  },
+  "black": {
+   "username": "Pretas2",
+   "rating": 1796,
+   "result": "resigned"
+  },
+  "eco": "https://www.chess.com/openings/Pirc-Defense-Classical-Variation-Schlechter-Variation-3.Nf3-Nc6"
+ },
+ {
+  "platform": "lichess",
+  "url": "https://exemplo.test/3",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas3\"]\n[Black \"Pretas3\"]\n[Result \"1-0\"]\n[WhiteElo \"1507\"]\n[BlackElo \"1523\"]\n[TimeControl \"600+0\"]\n[Termination \"Time forfeit\"]\n\n1. e4 { [%clk 0:10:00] } c5 { [%clk 0:10:00] } 2. Nf3 { [%clk 0:09:58] } Nc6 { [%clk 0:09:57] } 3. d4 { [%clk 0:09:56] } cxd4 { [%clk 0:09:55] } 4. Nxd4 { [%clk 0:09:55] } Nxd4 { [%clk 0:09:55] } 5. Qxd4 { [%clk 0:09:54] } a6 { [%clk 0:09:54] } 6. Nc3 { [%clk 0:09:50] } d6 { [%clk 0:09:51] } 7. Bf4 { [%clk 0:09:43] } Nf6 { [%clk 0:09:48] } 8. O-O-O { [%clk 0:09:38] } Bg4 { [%clk 0:08:58] } 9. f3 { [%clk 0:09:33] } Bh5 { [%clk 0:08:54] } 10. g4 { [%clk 0:09:22] } Bg6 { [%clk 0:08:41] } 11. h4 { [%clk 0:09:17] } h6 { [%clk 0:08:07] } 12. h5 { [%clk 0:09:15] } Bh7 { [%clk 0:07:57] } 13. Qa4+ { [%clk 0:08:39] } b5 { [%clk 0:07:40] } 14. Nxb5 { [%clk 0:08:25] } axb5 { [%clk 0:07:21] } 15. Bxb5+ { [%clk 0:08:23] } Nd7 { [%clk 0:06:26] } 16. Qb4 { [%clk 0:08:13] } e5 { [%clk 0:05:27] } 17. Be3 { [%clk 0:08:05] } Rxa2 { [%clk 0:05:18] } 18. f4 { [%clk 0:07:54] } d5 { [%clk 0:04:15] } 19. Qb3 { [%clk 0:07:41] } Ra1+ { [%clk 0:03:57] } 20. Kd2 { [%clk 0:07:36] } dxe4 { [%clk 0:03:18] } 21. Rxa1 { [%clk 0:07:19] } exf4 { [%clk 0:02:55] } 22. Bxf4 { [%clk 0:07:11] } Be7 { [%clk 0:02:30] } 23. Qa4 { [%clk 0:06:55] } O-O { [%clk 0:02:16] } 24. Bxd7 { [%clk 0:06:51] } Bg5 { [%clk 0:01:29] } 25. Bxg5 { [%clk 0:06:44] } Qxg5+ { [%clk 0:01:23] } 26. Kc3 { [%clk 0:06:34] } 1-0",
+  "time_class": "rapid",
+  "time_control": "600+0",
+  "end_time": 1559347213,
+  "white": {
+   "username": "Brancas3",
+   "rating": 1507,
+   "result": "win"
+  },
+  "black": {
+   "username": "Pretas3",
+   "rating": 1523,
+   "result": "timeout"
+  },
+  "openingName": "Sicilian Defense: Open #3",
+  "termination": "Brancas3 won on time",
+  "status": "outoftime"
+ },
+ {
+  "url": "https://exemplo.test/4",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas4\"]\n[Black \"Pretas4\"]\n[Result \"0-1\"]\n[WhiteElo \"1607\"]\n[BlackElo \"1615\"]\n[TimeControl \"180\"]\n[Termination \"Pretas4 won by checkmate\"]\n\n1. e4 { [%clk 0:03:00] } c5 { [%clk 0:03:00] } 2. Nf3 { [%clk 0:02:59] } Nc6 { [%clk 0:02:59] } 3. d4 { [%clk 0:02:58] } cxd4 { [%clk 0:02:57] } 4. Nxd4 { [%clk 0:02:58] } d6 { [%clk 0:02:56] } 5. Nc3 { [%clk 0:02:57] } g6 { [%clk 0:02:54] } 6. Be3 { [%clk 0:02:52] } Bg7 { [%clk 0:02:53] } 7. Be2 { [%clk 0:02:51] } Nf6 { [%clk 0:02:51] } 8. O-O { [%clk 0:02:50] } Bd7 { [%clk 0:02:46] } 9. f3 { [%clk 0:02:42] } a6 { [%clk 0:02:26] } 10. Rb1 { [%clk 0:02:40] } Nxd4 { [%clk 0:02:15] } 11. Bxd4 { [%clk 0:02:38] } b5 { [%clk 0:02:13] } 12. e5 { [%clk 0:02:37] } dxe5 { [%clk 0:02:08] } 13. Bxe5 { [%clk 0:02:36] } O-O { [%clk 0:01:59] } 14. Bd3 { [%clk 0:02:33] } Bc6 { [%clk 0:01:48] } 15. Kh1 { [%clk 0:02:30] } Qb6 { [%clk 0:01:36] } 16. Qd2 { [%clk 0:02:26] } Rad8 { [%clk 0:01:30] } 17. Qg5 { [%clk 0:02:23] } b4 { [%clk 0:01:04] } 18. Ne4 { [%clk 0:02:19] } Bxe4 { [%clk 0:00:56] } 19. Bxe4 { [%clk 0:02:17] } Nxe4 { [%clk 0:00:51] } 20. Bxg7 { [%clk 0:02:15] } Nxg5 { [%clk 0:00:49] } 21. Bxf8 { [%clk 0:02:13] } Rxf8 { [%clk 0:00:48] } 22. f4 { [%clk 0:02:12] } Ne6 { [%clk 0:00:46] } 23. f5 { [%clk 0:02:10] } Ng7 { [%clk 0:00:42] } 24. fxg6 { [%clk 0:02:09] } fxg6 { [%clk 0:00:41] } 25. Rbe1 { [%clk 0:02:08] } Qb5 { [%clk 0:00:35] } 26. Rxf8+ { [%clk 0:02:03] } Kxf8 { [%clk 0:00:34] } 27. h3 { [%clk 0:01:59] } e5 { [%clk 0:00:31] } 28. Kh2 { [%clk 0:01:58] } Nh5 { [%clk 0:00:28] } 29. Re3 { [%clk 0:01:55] } Ke7 { [%clk 0:00:26] } 30. Kh1 { [%clk 0:01:45] } Qf1+ { [%clk 0:00:23] } 31. Kh2 { [%clk 0:01:44] } Qf4+ { [%clk 0:00:22] } 32. Kh1 { [%clk 0:01:42] } Qxe3 { [%clk 0:00:20] } 33. Kh2 { [%clk 0:01:35] } Qf4+ { [%clk 0:00:18] } 34. Kh1 { [%clk 0:01:29] } e4 { [%clk 0:00:17] } 35. Kg1 { [%clk 0:01:27] } e3 { [%clk 0:00:16] } 36. Kh1 { [%clk 0:01:22] } e2 { [%clk 0:00:15] } 37. g3 { [%clk 0:01:20] } e1=Q+ { [%clk 0:00:12] } 38. Kg2 { [%clk 0:01:18] } Qfxg3# { [%clk 0:00:11] } 0-1",
+  "time_class": "blitz",
+  "time_control": "180",
+  "end_time": 1559347215,
+  "white": {
+   "username": "Brancas4",
+   "rating": 1607,
+   "result": "checkmated"
+  },
+  "black": {
+   "username": "Pretas4",
+   "rating": 1615,
+   "result": "win"
+  },
+  "eco": "https://www.chess.com/openings/Sicilian-Defense-Dragon-Variation-Classical-Variation-3.Nf3-Nc6"
+ },
+ {
+  "platform": "lichess",
+  "url": "https://exemplo.test/5",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas5\"]\n[Black \"Pretas5\"]\n[Result \"1-0\"]\n[WhiteElo \"1073\"]\n[BlackElo \"1007\"]\n[TimeControl \"180+0\"]\n[Termination \"Normal\"]\n\n1. e4 { [%clk 0:03:00] } e6 { [%clk 0:03:00] } 2. Bc4 { [%clk 0:02:58] } Bc5 { [%clk 0:02:53] } 3. Qf3 { [%clk 0:02:57] } d5 { [%clk 0:02:52] } 4. exd5 { [%clk 0:02:54] } exd5 { [%clk 0:02:50] } 5. Bxd5 { [%clk 0:02:53] } Qxd5 { [%clk 0:02:49] } 6. Qxd5 { [%clk 0:02:52] } Be6 { [%clk 0:02:47] } 7. Qxc5 { [%clk 0:02:51] } Ne7 { [%clk 0:02:44] } 8. Nf3 { [%clk 0:02:48] } O-O { [%clk 0:02:43] } 9. Ng5 { [%clk 0:02:46] } b6 { [%clk 0:02:42] } 10. Qxc7 { [%clk 0:02:42] } Nbc6 { [%clk 0:02:41] } 11. Nxe6 { [%clk 0:02:34] } Rac8 { [%clk 0:02:37] } 12. Qf4 { [%clk 0:02:27] } g6 { [%clk 0:02:30] } 13. O-O { [%clk 0:02:25] } fxe6 { [%clk 0:02:26] } 14. Qh6 { [%clk 0:02:18] } Nf5 { [%clk 0:02:24] } 15. Qf4 { [%clk 0:02:14] } e5 { [%clk 0:02:21] } 16. Qc4+ { [%clk 0:02:09] } Rf7 { [%clk 0:02:17] } 17. Qa6 { [%clk 0:02:04] } Rcc7 { [%clk 0:02:12] } 18. Nc3 { [%clk 0:01:59] } Nfd4 { [%clk 0:02:06] } 19. Nd5 { [%clk 0:01:56] } Rcd7 { [%clk 0:02:02] } 20. Ne3 { [%clk 0:01:48] } Nb4 { [%clk 0:01:56] } 21. Qb5 { [%clk 0:01:45] } Nbxc2 { [%clk 0:01:52] } 22. Qxe5 { [%clk 0:01:37] } Nxa1 { [%clk 0:01:48] } 23. d3 { [%clk 0:01:29] } Nac2 { [%clk 0:01:44] } 24. Ng4 { [%clk 0:01:22] } Nf3+ { [%clk 0:01:37] } 25. gxf3 { [%clk 0:01:19] } Rxf3 { [%clk 0:01:36] } 26. Qe6+ { [%clk 0:01:14] } Rdf7 { [%clk 0:01:33] } 27. Kg2 { [%clk 0:01:08] } Rxd3 { [%clk 0:01:21] } 28. Ne5 { [%clk 0:01:07] } Nd4 { [%clk 0:01:11] } 29. Qxf7+ { [%clk 0:00:58] } Kh8 { [%clk 0:01:07] } 30. Nxd3 { [%clk 0:00:55] } Ne2 { [%clk 0:00:58] } 31. Bh6 { [%clk 0:00:52] } 1-0",
+  "time_class": "blitz",
+  "time_control": "180+0",
+  "end_time": 1559347215,
+  "white": {
+   "username": "Brancas5",
+   "rating": 1073,
+   "result": "win"
+  },
+  "black": {
+   "username": "Pretas5",
+   "rating": 1007,
+   "result": "resigned"
+  },
+  "openingName": "French Defense #2",
+  "termination": "Brancas5 won by resignation",
+  "status": "resign"
+ },
+ {
+  "url": "https://exemplo.test/6",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas6\"]\n[Black \"Pretas6\"]\n[Result \"1/2-1/2\"]\n[WhiteElo \"1640\"]\n[BlackElo \"1595\"]\n[TimeControl \"180+3\"]\n[Termination \"Game drawn by agreement\"]\n\n1. e4 { [%clk 0:03:00] } e5 { [%clk 0:03:00] } 2. f4 { [%clk 0:03:01] } exf4 { [%clk 0:03:01] } 3. Nf3 { [%clk 0:03:03] } d6 { [%clk 0:03:03] } 4. d4 { [%clk 0:03:04] } Nf6 { [%clk 0:03:04] } 5. Nc3 { [%clk 0:03:04] } Be7 { [%clk 0:03:04] } 6. Bxf4 { [%clk 0:03:06] } Bg4 { [%clk 0:03:05] } 7. h3 { [%clk 0:03:06] } Bh5 { [%clk 0:03:06] } 8. Be2 { [%clk 0:03:04] } O-O { [%clk 0:03:06] } 9. O-O { [%clk 0:03:06] } Bg6 { [%clk 0:03:02] } 10. Bd3 { [%clk 0:03:01] } Bh5 { [%clk 0:03:02] } 11. Qd2 { [%clk 0:02:59] } Bg6 { [%clk 0:02:38] } 12. Kh1 { [%clk 0:02:57] } h6 { [%clk 0:02:29] } 13. a3 { [%clk 0:02:54] } Nh7 { [%clk 0:02:02] } 14. e5 { [%clk 0:02:45] } dxe5 { [%clk 0:01:46] } 15. Bxg6 { [%clk 0:02:40] } exf4 { [%clk 0:01:30] } 16. Bxh7+ { [%clk 0:02:31] } Kxh7 { [%clk 0:01:33] } 17. Qxf4 { [%clk 0:02:31] } Bf6 { [%clk 0:01:27] } 18. Ne5 { [%clk 0:02:25] } Bxe5 { [%clk 0:01:18] } 19. dxe5 { [%clk 0:02:23] } Nc6 { [%clk 0:01:19] } 20. Rad1 { [%clk 0:02:21] } Qe7 { [%clk 0:00:57] } 21. Nd5 { [%clk 0:02:11] } Qxe5 { [%clk 0:00:57] } 22. Qxe5 { [%clk 0:02:01] } Nxe5 { [%clk 0:01:00] } 23. Nxc7 { [%clk 0:02:01] } Rac8 { [%clk 0:01:00] } 24. Nd5 { [%clk 0:01:51] } Rxc2 { [%clk 0:01:00] } 25. b4 { [%clk 0:01:42] } Ra2 { [%clk 0:00:50] } 26. Rde1 { [%clk 0:01:32] } f6 { [%clk 0:00:45] } 27. Re3 { [%clk 0:01:29] } Nc4 { [%clk 0:00:45] } 28. Re7 { [%clk 0:01:18] } Rxa3 { [%clk 0:00:35] } 29. Rxf6 { [%clk 0:01:06] } Rxf6 { [%clk 0:00:22] } 30. Nxf6+ { [%clk 0:01:07] } Kg6 { [%clk 0:00:24] } 31. Ne8 { [%clk 0:01:03] } Ra1+ { [%clk 0:00:22] } 32. Kh2 { [%clk 0:01:04] } Ra2 { [%clk 0:00:18] } 33. Rxg7+ { [%clk 0:01:01] } Kf5 { [%clk 0:00:18] } 34. Rf7+ { [%clk 0:00:44] } Kg6 { [%clk 0:00:18] } 35. Rg7+ { [%clk 0:00:45] } Kf5 { [%clk 0:00:19] } 36. Rf7+ { [%clk 0:00:43] } Kg6 { [%clk 0:00:21] } 37. Rg7+ { [%clk 0:00:44] } 1/2-1/2",
+  "time_class": "blitz",
+  "time_control": "180+3",
+  "end_time": 1559347215,
+  "white": {
+   "username": "Brancas6",
+   "rating": 1640,
+   "result": "agreed"
+  },
+  "black": {
+   "username": "Pretas6",
+   "rating": 1595,
+   "result": "agreed"
+  },
+  "eco": "https://www.chess.com/openings/Kings-Gambit-Accepted-Fischer-Defense-3.Nf3-Nc6"
+ },
+ {
+  "platform": "lichess",
+  "url": "https://exemplo.test/7",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas7\"]\n[Black \"Pretas7\"]\n[Result \"1-0\"]\n[WhiteElo \"1294\"]\n[BlackElo \"1352\"]\n[TimeControl \"60+0\"]\n[Termination \"Time forfeit\"]\n\n1. e4 { [%clk 0:01:00] } e6 { [%clk 0:01:00] } 2. Nf3 { [%clk 0:00:59] } d6 { [%clk 0:01:00] } 3. e5 { [%clk 0:00:58] } Nd7 { [%clk 0:01:00] } 4. exd6 { [%clk 0:00:57] } cxd6 { [%clk 0:00:59] } 5. d4 { [%clk 0:00:57] } Be7 { [%clk 0:00:59] } 6. Nc3 { [%clk 0:00:56] } b6 { [%clk 0:00:58] } 7. h3 { [%clk 0:00:55] } Bf8 { [%clk 0:00:57] } 8. a3 { [%clk 0:00:55] } g6 { [%clk 0:00:57] } 9. d5 { [%clk 0:00:53] } e5 { [%clk 0:00:55] } 10. Bg5 { [%clk 0:00:49] } Ne7 { [%clk 0:00:52] } 11. Be3 { [%clk 0:00:49] } Bg7 { [%clk 0:00:49] } 12. Ng5 { [%clk 0:00:49] } h6 { [%clk 0:00:48] } 13. Nf3 { [%clk 0:00:45] } O-O { [%clk 0:00:48] } 14. Bc4 { [%clk 0:00:43] } f5 { [%clk 0:00:45] } 15. g4 { [%clk 0:00:40] } Bb7 { [%clk 0:00:43] } 16. gxf5 { [%clk 0:00:39] } Nxf5 { [%clk 0:00:43] } 17. Qd2 { [%clk 0:00:36] } Nf6 { [%clk 0:00:42] } 18. O-O-O { [%clk 0:00:35] } Nd4 { [%clk 0:00:41] } 19. Nxd4 { [%clk 0:00:33] } exd4 { [%clk 0:00:40] } 20. Bxd4 { [%clk 0:00:33] } Re8 { [%clk 0:00:37] } 21. Bxf6 { [%clk 0:00:31] } Bxf6 { [%clk 0:00:36] } 22. Qxh6 { [%clk 0:00:31] } Bg7 { [%clk 0:00:33] } 23. Qxg6 { [%clk 0:00:30] } Qf6 { [%clk 0:00:30] } 24. Qxf6 { [%clk 0:00:25] } Bxf6 { [%clk 0:00:29] } 25. Rhg1+ { [%clk 0:00:25] } Kf7 { [%clk 0:00:28] } 26. Ne4 { [%clk 0:00:24] } Bc8 { [%clk 0:00:26] } 27. Nxd6+ { [%clk 0:00:22] } Ke7 { [%clk 0:00:22] } 28. Nxe8 { [%clk 0:00:21] } Kxe8 { [%clk 0:00:21] } 29. d6 { [%clk 0:00:20] } Be6 { [%clk 0:00:19] } 30. Bxe6 { [%clk 0:00:19] } Rd8 { [%clk 0:00:15] } 31. d7+ { [%clk 0:00:18] } Ke7 { [%clk 0:00:11] } 32. Rge1 { [%clk 0:00:18] } Kf8 { [%clk 0:00:09] } 33. Rd6 { [%clk 0:00:16] } Be7 { [%clk 0:00:08] } 34. Rc6 { [%clk 0:00:13] } Rxd7 { [%clk 0:00:06] } 35. Bxd7 { [%clk 0:00:12] } Bxa3 { [%clk 0:00:05] } 36. Rc7 { [%clk 0:00:10] } a6 { [%clk 0:00:05] } 37. Ra7 { [%clk 0:00:09] } Kf7 { [%clk 0:00:03] } 38. Ba4+ { [%clk 0:00:08] } Kf6 { [%clk 0:00:03] } 39. Rd1 { [%clk 0:00:06] } Bd6 { [%clk 0:00:03] } 40. Rxd6+ { [%clk 0:00:06] } Ke5 { [%clk 0:00:02] } 41. Rxa6 { [%clk 0:00:06] } Kxd6 { [%clk 0:00:02] } 42. Rxb6+ { [%clk 0:00:05] } Kc5 { [%clk 0:00:01] } 43. h4 { [%clk 0:00:05] } Kxb6 { [%clk 0:00:00] } 44. h5 { [%clk 0:00:04] } Ka5 { [%clk 0:00:00] } 45. h6 { [%clk 0:00:03] } Kxa4 { [%clk 0:00:00] } 46. h7 { [%clk 0:00:03] } Kb4 { [%clk 0:00:00] } 47. h8=Q { [%clk 0:00:02] } Kc4 { [%clk 0:00:00] } 48. f4 { [%clk 0:00:01] } 1-0",
+  "time_class": "bullet",
+  "time_control": "60+0",
+  "end_time": 1559347245,
+  "white": {
+   "username": "Brancas7",
+   "rating": 1294,
+   "result": "win"
+  },
+  "black": {
+   "username": "Pretas7",
+   "rating": 1352,
+   "result": "timeout"
+  },
+  "openingName": "French Defense: Knight Variation",
+  "termination": "Brancas7 won on time",
+  "status": "outoftime"
+ },
+ {
+  "url": "https://exemplo.test/8",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas8\"]\n[Black \"Pretas8\"]\n[Result \"1-0\"]\n[WhiteElo \"1802\"]\n[BlackElo \"1757\"]\n[TimeControl \"180\"]\n[Termination \"Brancas8 won by checkmate\"]\n\n1. e4 { [%clk 0:03:00] } e5 { [%clk 0:03:00] } 2. d3 { [%clk 0:03:00] } Nc6 { [%clk 0:02:59] } 3. f4 { [%clk 0:02:57] } exf4 { [%clk 0:02:58] } 4. Bxf4 { [%clk 0:02:56] } g5 { [%clk 0:02:57] } 5. Be3 { [%clk 0:02:54] } h5 { [%clk 0:02:54] } 6. Be2 { [%clk 0:02:52] } g4 { [%clk 0:02:43] } 7. Nc3 { [%clk 0:02:48] } Bg7 { [%clk 0:02:40] } 8. Qd2 { [%clk 0:02:46] } Qe7 { [%clk 0:02:27] } 9. O-O-O { [%clk 0:02:43] } d6 { [%clk 0:02:19] } 10. d4 { [%clk 0:02:41] } Bd7 { [%clk 0:02:14] } 11. Bg5 { [%clk 0:02:39] } f6 { [%clk 0:02:12] } 12. Be3 { [%clk 0:02:38] } O-O-O { [%clk 0:02:10] } 13. d5 { [%clk 0:02:33] } Ne5 { [%clk 0:02:09] } 14. Qd4 { [%clk 0:02:24] } b6 { [%clk 0:02:07] } 15. Ba6+ { [%clk 0:02:19] } Kb8 { [%clk 0:02:05] } 16. Nge2 { [%clk 0:02:08] } f5 { [%clk 0:01:57] } 17. Qb4 { [%clk 0:01:59] } fxe4 { [%clk 0:01:39] } 18. Nxe4 { [%clk 0:01:56] } Nf6 { [%clk 0:01:26] } 19. Nxf6 { [%clk 0:01:49] } Qxf6 { [%clk 0:01:21] } 20. Bd4 { [%clk 0:01:42] } Qg5+ { [%clk 0:01:07] } 21. Kb1 { [%clk 0:01:39] } Rhe8 { [%clk 0:01:01] } 22. a4 { [%clk 0:01:33] } Bc8 { [%clk 0:00:58] } 23. Bb5 { [%clk 0:01:29] } Re7 { [%clk 0:00:56] } 24. a5 { [%clk 0:01:26] } h4 { [%clk 0:00:48] } 25. axb6 { [%clk 0:01:24] } cxb6 { [%clk 0:00:47] } 26. Nc3 { [%clk 0:01:07] } g3 { [%clk 0:00:44] } 27. hxg3 { [%clk 0:01:04] } Qxg3 { [%clk 0:00:41] } 28. Na4 { [%clk 0:00:43] } Ng4 { [%clk 0:00:37] } 29. Bxg7 { [%clk 0:00:38] } Rxg7 { [%clk 0:00:36] } 30. Rhe1 { [%clk 0:00:26] } h3 { [%clk 0:00:33] } 31. gxh3 { [%clk 0:00:24] } Qxh3 { [%clk 0:00:32] } 32. Re8 { [%clk 0:00:21] } Rg8 { [%clk 0:00:28] } 33. Rxg8 { [%clk 0:00:18] } Rxg8 { [%clk 0:00:26] } 34. Qxd6+ { [%clk 0:00:16] } Kb7 { [%clk 0:00:22] } 35. Bc6+ { [%clk 0:00:11] } Ka6 { [%clk 0:00:21] } 36. Nc3 { [%clk 0:00:09] } Qxc3 { [%clk 0:00:09] } 37. bxc3 { [%clk 0:00:07] } Ne3 { [%clk 0:00:04] } 38. Qa3# { [%clk 0:00:05] } 1-0",
+  "time_class": "blitz",
+  "time_control": "180",
+  "end_time": 1559347246,
+  "white": {
+   "username": "Brancas8",
+   "rating": 1802,
+   "result": "win"
+  },
+  "black": {
+   "username": "Pretas8",
+   "rating": 1757,
+   "result": "checkmated"
+  },
+  "eco": "https://www.chess.com/openings/Kings-Pawn-Game-Leonardis-Variation-3.Nf3-Nc6"
+ },
+ {
+  "platform": "lichess",
+  "url": "https://exemplo.test/9",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas9\"]\n[Black \"Pretas9\"]\n[Result \"0-1\"]\n[WhiteElo \"1498\"]\n[BlackElo \"1427\"]\n[TimeControl \"180+0\"]\n[Termination \"Time forfeit\"]\n\n1. e4 { [%clk 0:03:00] } 1... c5 { [%clk 0:03:00] } 2. Nf3 { [%clk 0:02:58] } 2... Nc6 { [%clk 0:02:59] } 3. Bb5 { [%clk 0:02:57] } 3... a6 { [%clk 0:02:58] } 4. Ba4?? { [%clk 0:02:55] } 4... b5 { [%clk 0:02:57] } 5. Bxb5? { [%clk 0:02:50] } 5... axb5 { [%clk 0:02:56] } 6. d3 { [%clk 0:02:48] } 6... d5?! { [%clk 0:02:49] } 7. exd5 { [%clk 0:02:46] } 7... Qxd5 { [%clk 0:02:48] } 8. O-O?! { [%clk 0:02:45] } 8... Nf6? { [%clk 0:02:45] } 9. Nbd2? { [%clk 0:02:41] } 9... Bg4 { [%clk 0:02:44] } 10. Ne4? { [%clk 0:02:38] } 10... Nxe4 { [%clk 0:02:34] } 11. dxe4 { [%clk 0:02:37] } 11... Qxe4 { [%clk 0:02:27] } 12. Re1? { [%clk 0:02:29] } 12... Bxf3 { [%clk 0:02:24] } 13. Qd2?? { [%clk 0:02:15] } 13... Qg6 { [%clk 0:02:15] } 14. g3 { [%clk 0:02:00] } 14... e5 { [%clk 0:02:09] } 15. Qe3 { [%clk 0:01:53] } 15... e4? { [%clk 0:02:07] } 16. Qxf3 { [%clk 0:01:49] } 16... Be7? { [%clk 0:01:59] } 17. Rxe4 { [%clk 0:01:44] } 17... O-O { [%clk 0:01:53] } 18. Rg4?? { [%clk 0:01:39] } 18... Qe6? { [%clk 0:01:48] } 19. Be3?? { [%clk 0:01:34] } 19... Nd4?? { [%clk 0:01:46] } 20. Bxd4 { [%clk 0:01:30] } 20... cxd4 { [%clk 0:01:44] } 21. Re4 { [%clk 0:01:26] } 21... Qf6?! { [%clk 0:01:39] } 22. Rf4 { [%clk 0:01:21] } 22... Qb6?! { [%clk 0:01:36] } 23. Re1? { [%clk 0:01:13] } 23... Bf6 { [%clk 0:01:34] } 24. h4?! { [%clk 0:01:02] } 24... Rfe8? { [%clk 0:01:32] } 25. Rf1? { [%clk 0:00:57] } 25... Qc5 { [%clk 0:01:29] } 26. h5?! { [%clk 0:00:55] } 26... h6 { [%clk 0:01:20] } 27. Qg4?! { [%clk 0:00:53] } 27... Bg5? { [%clk 0:01:19] } 28. Rxd4 { [%clk 0:00:48] } 28... Qxc2 { [%clk 0:01:14] } 29. Rd7 { [%clk 0:00:42] } 29... Qxb2 { [%clk 0:01:08] } 30. Qf5 { [%clk 0:00:41] } 30... Qxa2 { [%clk 0:01:06] } 31. f4?? { [%clk 0:00:34] } 31... Bf6 { [%clk 0:00:54] } 32. Rf2 { [%clk 0:00:27] } 32... Re1+ { [%clk 0:00:52] } 33. Kg2 { [%clk 0:00:25] } 33... Qa6? { [%clk 0:00:39] } 34. Rfd2? { [%clk 0:00:20] } 34... Qc6+?? { [%clk 0:00:37] } 35. Kh3?? { [%clk 0:00:18] } 35... Qh1+ { [%clk 0:00:34] } 36. Rh2 { [%clk 0:00:15] } 36... Qf1+ { [%clk 0:00:32] } 37. Rg2 { [%clk 0:00:12] } 37... Re2 { [%clk 0:00:27] } 0-1",
+  "time_class": "blitz",
+  "time_control": "180+0",
+  "end_time": 1559347248,
+  "white": {
+   "username": "Brancas9",
+   "rating": 1498,
+   "result": "timeout"
+  },
+  "black": {
+   "username": "Pretas9",
+   "rating": 1427,
+   "result": "win"
+  },
+  "openingName": "Sicilian Defense: Nyezhmetdinov-Rossolimo Attack",
+  "termination": "Pretas9 won on time",
+  "status": "outoftime"
+ },
+ {
+  "url": "https://exemplo.test/10",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas10\"]\n[Black \"Pretas10\"]\n[Result \"0-1\"]\n[WhiteElo \"2452\"]\n[BlackElo \"2375\"]\n[TimeControl \"60\"]\n[Termination \"Pretas10 won by resignation\"]\n\n1. d4 { [%clk 0:01:00] } d6 { [%clk 0:01:00] } 2. c4 { [%clk 0:01:00] } Nf6 { [%clk 0:01:00] } 3. Nc3 { [%clk 0:00:59] } g6 { [%clk 0:01:00] } 4. e4 { [%clk 0:00:59] } Bg7 { [%clk 0:01:00] } 5. f3 { [%clk 0:00:59] } O-O { [%clk 0:00:59] } 6. Be3 { [%clk 0:00:59] } c5 { [%clk 0:00:59] } 7. dxc5 { [%clk 0:00:59] } dxc5 { [%clk 0:00:58] } 8. Qxd8 { [%clk 0:00:58] } Rxd8 { [%clk 0:00:58] } 9. Bxc5 { [%clk 0:00:58] } Na6 { [%clk 0:00:58] } 10. Bxe7 { [%clk 0:00:57] } Re8 { [%clk 0:00:58] } 11. Bxf6 { [%clk 0:00:56] } Bxf6 { [%clk 0:00:58] } 12. O-O-O { [%clk 0:00:55] } Nb4 { [%clk 0:00:57] } 13. a3 { [%clk 0:00:53] } Nc6 { [%clk 0:00:56] } 14. Nd5 { [%clk 0:00:52] } Bg7 { [%clk 0:00:54] } 15. Ne2 { [%clk 0:00:52] } Rf8 { [%clk 0:00:53] } 16. Nec3 { [%clk 0:00:52] } Be6 { [%clk 0:00:51] } 17. Bd3 { [%clk 0:00:52] } Ne5 { [%clk 0:00:50] } 18. Be2 { [%clk 0:00:51] } Kh8 { [%clk 0:00:48] } 19. Kb1 { [%clk 0:00:50] } Rac8 { [%clk 0:00:47] } 20. b3 { [%clk 0:00:49] } a6 { [%clk 0:00:46] } 21. a4 { [%clk 0:00:48] } Nc6 { [%clk 0:00:46] } 22. Rc1 { [%clk 0:00:43] } Nd4 { [%clk 0:00:45] } 23. Bd1 { [%clk 0:00:38] } f5 { [%clk 0:00:44] } 24. Bc2 { [%clk 0:00:36] } Nxc2 { [%clk 0:00:43] } 25. Rxc2 { [%clk 0:00:35] } fxe4 { [%clk 0:00:43] } 26. Nxe4 { [%clk 0:00:34] } Bf5 { [%clk 0:00:41] } 27. g4 { [%clk 0:00:33] } Be6 { [%clk 0:00:40] } 28. Rf1 { [%clk 0:00:31] } Bxg4 { [%clk 0:00:38] } 29. Nd2 { [%clk 0:00:27] } Bf5 { [%clk 0:00:36] } 30. Ne4 { [%clk 0:00:27] } Bxe4 { [%clk 0:00:36] } 31. fxe4 { [%clk 0:00:26] } Rxf1+ { [%clk 0:00:34] } 32. Rc1 { [%clk 0:00:26] } Rxc1+ { [%clk 0:00:33] } 33. Kxc1 { [%clk 0:00:26] } Be5 { [%clk 0:00:32] } 34. h3 { [%clk 0:00:24] } h6 { [%clk 0:00:30] } 35. Kd2 { [%clk 0:00:24] } g5 { [%clk 0:00:30] } 36. Kd3 { [%clk 0:00:24] } h5 { [%clk 0:00:29] } 37. b4 { [%clk 0:00:23] } g4 { [%clk 0:00:28] } 38. hxg4 { [%clk 0:00:23] } hxg4 { [%clk 0:00:28] } 39. Ke3 { [%clk 0:00:22] } Rf8 { [%clk 0:00:26] } 40. c5 { [%clk 0:00:21] } g3 { [%clk 0:00:25] } 41. Ke2 { [%clk 0:00:21] } g2 { [%clk 0:00:25] } 42. Ne7 { [%clk 0:00:18] } g1=Q { [%clk 0:00:23] } 43. Ng6+ { [%clk 0:00:18] } Qxg6 { [%clk 0:00:22] } 44. Kd3 { [%clk 0:00:18] } Qg3+ { [%clk 0:00:21] } 45. Kc4 { [%clk 0:00:18] } Qc3+ { [%clk 0:00:20] } 46. Kd5 { [%clk 0:00:18] } Re8 { [%clk 0:00:17] } 0-1",
+  "time_class": "bullet",
+  "time_control": "60",
+  "end_time": 1559347209,
+  "white": {
+   "username": "Brancas10",
+   "rating": 2452,
+   "result": "resigned"
+  },
+  "black": {
+   "username": "Pretas10",
+   "rating": 2375,
+   "result": "win"
+  },
+  "eco": "https://www.chess.com/openings/Kings-Indian-Defense-Sämisch-Variation-Normal-Defense-3.Nf3-Nc6"
+ },
+ {
+  "platform": "lichess",
+  "url": "https://exemplo.test/11",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas11\"]\n[Black \"Pretas11\"]\n[Result \"0-1\"]\n[WhiteElo \"1132\"]\n[BlackElo \"1246\"]\n[TimeControl \"900+15\"]\n[Termination \"Normal\"]\n\n1. e4 { [%clk 0:15:00] } e5 { [%clk 0:15:00] } 2. f3 { [%clk 0:15:13] } d5 { [%clk 0:15:13] } 3. Bb5+ { [%clk 0:15:26] } c6 { [%clk 0:15:23] } 4. Ba4 { [%clk 0:15:36] } b5 { [%clk 0:15:37] } 5. Bb3 { [%clk 0:15:49] } Be6 { [%clk 0:15:44] } 6. a3 { [%clk 0:16:02] } c5 { [%clk 0:15:55] } 7. exd5 { [%clk 0:16:14] } Bxd5 { [%clk 0:16:06] } 8. Bxd5 { [%clk 0:16:23] } Qxd5 { [%clk 0:16:19] } 9. Ne2 { [%clk 0:16:30] } Bd6 { [%clk 0:16:29] } 10. Nbc3 { [%clk 0:16:43] } Qc6 { [%clk 0:16:41] } 11. b4 { [%clk 0:16:40] } c4 { [%clk 0:16:53] } 12. Bb2 { [%clk 0:16:50] } Nf6 { [%clk 0:17:05] } 13. Ng3 { [%clk 0:17:03] } g6 { [%clk 0:17:15] } 14. O-O { [%clk 0:17:15] } O-O { [%clk 0:17:28] } 15. Nce4 { [%clk 0:17:25] } Nxe4 { [%clk 0:17:41] } 16. Nxe4 { [%clk 0:17:37] } Nd7 { [%clk 0:17:49] } 17. Nxd6 { [%clk 0:17:44] } Qxd6 { [%clk 0:17:59] } 18. Re1 { [%clk 0:17:54] } f6 { [%clk 0:18:11] } 19. f4 { [%clk 0:18:05] } Rae8 { [%clk 0:18:17] } 20. fxe5 { [%clk 0:18:14] } fxe5 { [%clk 0:18:30] } 21. Qg4 { [%clk 0:18:22] } a5 { [%clk 0:18:35] } 22. Re3 { [%clk 0:18:22] } Qxd2 { [%clk 0:18:45] } 23. Rae1 { [%clk 0:18:33] } Qxc2 { [%clk 0:18:56] } 24. Bxe5 { [%clk 0:18:44] } Qf2+ { [%clk 0:18:58] } 25. Kh1 { [%clk 0:18:54] } Nxe5 { [%clk 0:19:08] } 26. Rxe5 { [%clk 0:18:57] } Rxe5 { [%clk 0:19:20] } 27. h3 { [%clk 0:19:02] } Rxe1+ { [%clk 0:19:27] } 28. Kh2 { [%clk 0:19:09] } Qg1+ { [%clk 0:19:39] } 29. Kg3 { [%clk 0:19:21] } Re3+ { [%clk 0:19:52] } 30. Kh4 { [%clk 0:19:33] } Rxa3 { [%clk 0:19:44] } 31. g3 { [%clk 0:19:37] } axb4 { [%clk 0:19:57] } 32. Qe6+ { [%clk 0:19:43] } Kh8 { [%clk 0:20:08] } 33. g4 { [%clk 0:19:51] } Qh1 { [%clk 0:20:17] } 34. Kg5 { [%clk 0:20:03] } Qxh3 { [%clk 0:20:23] } 35. Qe5+ { [%clk 0:20:16] } Kg8 { [%clk 0:20:32] } 36. Qb2 { [%clk 0:20:20] } c3 { [%clk 0:20:36] } 37. Qxb4 { [%clk 0:20:33] } h6+ { [%clk 0:20:43] } 38. Kxg6 { [%clk 0:20:46] } Qd3+ { [%clk 0:20:49] } 39. Kxh6 { [%clk 0:20:57] } c2 { [%clk 0:21:01] } 40. g5 { [%clk 0:20:57] } c1=Q { [%clk 0:21:13] } 41. Qh4 { [%clk 0:20:38] } Qc6+ { [%clk 0:21:21] } 42. Kh5 { [%clk 0:20:51] } Qh7+ { [%clk 0:21:32] } 43. Kg4 { [%clk 0:21:01] } Ra4+ { [%clk 0:21:45] } 44. Kg3 { [%clk 0:21:11] } Qxh4# { [%clk 0:21:41] } 0-1",
+  "time_class": "classical",
+  "time_control": "900+15",
+  "end_time": 1559347234,
+  "white": {
+   "username": "Brancas11",
+   "rating": 1132,
+   "result": "checkmated"
+  },
+  "black": {
+   "username": "Pretas11",
+   "rating": 1246,
+   "result": "win"
+  },
+  "openingName": "King's Pawn Game: King's Head Opening #2",
+  "termination": "Pretas11 won by checkmate",
+  "status": "mate"
+ },
+ {
+  "url": "https://exemplo.test/12",
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Partida\"]\n[Date \"2019.06.01\"]\n[White \"Brancas12\"]\n[Black \"Pretas12\"]\n[Result \"1/2-1/2\"]\n[WhiteElo \"1266\"]\n[BlackElo \"1248\"]\n[TimeControl \"600\"]\n[Termination \"Game drawn by agreement\"]\n\n1. c4 { [%clk 0:10:00] } e5 { [%clk 0:10:00] } 2. Nf3 { [%clk 0:09:57] } Nc6 { [%clk 0:09:58] } 3. Nc3 { [%clk 0:09:55] } Nf6 { [%clk 0:09:57] } 4. d4 { [%clk 0:09:53] } exd4 { [%clk 0:09:56] } 5. Nxd4 { [%clk 0:09:51] } Nxd4 { [%clk 0:09:55] } 6. Qxd4 { [%clk 0:09:49] } d6 { [%clk 0:09:52] } 7. e4 { [%clk 0:09:40] } Be6 { [%clk 0:09:34] } 8. c5 { [%clk 0:09:37] } dxc5 { [%clk 0:09:29] } 9. Qxd8+ { [%clk 0:09:30] } Rxd8 { [%clk 0:09:28] } 10. Bd3 { [%clk 0:09:19] } Rxd3 { [%clk 0:09:16] } 11. O-O { [%clk 0:09:16] } Bd6 { [%clk 0:09:09] } 12. Rd1 { [%clk 0:09:14] } Rxd1+ { [%clk 0:09:07] } 13. Nxd1 { [%clk 0:09:09] } Nxe4 { [%clk 0:09:06] } 14. Bg5 { [%clk 0:09:01] } Nxg5 { [%clk 0:09:04] } 15. Ne3 { [%clk 0:08:58] } O-O { [%clk 0:09:00] } 16. Ng4 { [%clk 0:08:54] } Bxg4 { [%clk 0:08:57] } 17. Re1 { [%clk 0:08:54] } Bd7 { [%clk 0:08:43] } 18. h4 { [%clk 0:08:52] } Ne6 { [%clk 0:08:39] } 19. g3 { [%clk 0:08:51] } Nd4 { [%clk 0:08:37] } 20. f4 { [%clk 0:08:49] } Re8 { [%clk 0:08:36] } 21. Rxe8+ { [%clk 0:08:47] } Bxe8 { [%clk 0:08:35] } 22. g4 { [%clk 0:08:46] } Ne2+ { [%clk 0:08:33] } 23. Kg2 { [%clk 0:08:45] } Nxf4+ { [%clk 0:08:32] } 24. Kg3 { [%clk 0:08:44] } Bd7 { [%clk 0:08:27] } 25. h5 { [%clk 0:08:43] } f5 { [%clk 0:08:23] } 26. Kh4 { [%clk 0:08:41] } fxg4 { [%clk 0:08:22] } 27. Kg5 { [%clk 0:08:39] } g3 { [%clk 0:08:21] } 28. h6 { [%clk 0:08:38] } gxh6+ { [%clk 0:08:19] } 29. Kf6 { [%clk 0:08:36] } g2 { [%clk 0:08:16] } 30. b4 { [%clk 0:08:31] } cxb4 { [%clk 0:08:15] } 31. a3 { [%clk 0:08:30] } bxa3 { [%clk 0:08:14] } 1/2-1/2",
+  "time_class": "rapid",
+  "time_control": "600",
+  "end_time": 1559347395,
+  "white": {
+   "username": "Brancas12",
+   "rating": 1266,
+   "result": "agreed"
+  },
+  "black": {
+   "username": "Pretas12",
+   "rating": 1248,
+   "result": "agreed"
+  },
+  "eco": "https://www.chess.com/openings/English-Opening-Kings-English-Variation-Four-Knights-Variation-2-3.Nf3-Nc6"
+ },
+ {
+  "url": "https://exemplo.test/13",
+  "pgn": "[Event \"Clássica\"]\n[White \"Morphy\"]\n[Black \"Duque\"]\n[Result \"1-0\"]\n[TimeControl \"1/259200\"]\n[Termination \"Morphy won by checkmate\"]\n\n1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0",
+  "time_class": "daily",
+  "time_control": "1/259200",
+  "end_time": 0,
+  "white": {
+   "username": "Morphy",
+   "rating": 2600,
+   "result": "win"
+  },
+  "black": {
+   "username": "Duque",
+   "rating": 2400,
+   "result": "checkmated"
+  }
+ },
+ {
+  "url": "https://exemplo.test/14",
+  "pgn": "[Event \"Clássica\"]\n[White \"Anderssen\"]\n[Black \"Kieseritzky\"]\n[Result \"1-0\"]\n[TimeControl \"1/259200\"]\n[Termination \"Anderssen won by checkmate\"]\n\n1. e4 e5 2. f4 exf4 3. Bc4 Qh4+ 4. Kf1 b5 5. Bxb5 Nf6 6. Nf3 Qh6 7. d3 Nh5 8. Nh4 Qg5 9. Nf5 c6 10. g4 Nf6 11. Rg1 cxb5 12. h4 Qg6 13. h5 Qg5 14. Qf3 Ng8 15. Bxf4 Qf6 16. Nc3 Bc5 17. Nd5 Qxb2 18. Bd6 Bxg1 19. e5 Qxa1+ 20. Ke2 Na6 21. Nxg7+ Kd8 22. Qf6+ Nxf6 23. Be7# 1-0",
+  "time_class": "daily",
+  "time_control": "1/259200",
+  "end_time": 0,
+  "white": {
+   "username": "Anderssen",
+   "rating": 2600,
+   "result": "win"
+  },
+  "black": {
+   "username": "Kieseritzky",
+   "rating": 2400,
+   "result": "checkmated"
+  }
+ },
+ {
+  "url": "https://exemplo.test/15",
+  "pgn": "[Event \"Clássica\"]\n[White \"Anderssen\"]\n[Black \"Dufresne\"]\n[Result \"1-0\"]\n[TimeControl \"1/259200\"]\n[Termination \"Anderssen won by checkmate\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 7. O-O d3 8. Qb3 Qf6 9. e5 Qg6 10. Re1 Nge7 11. Ba3 b5 12. Qxb5 Rb8 13. Qa4 Bb6 14. Nbd2 Bb7 15. Ne4 Qf5 16. Bxd3 Qh5 17. Nf6+ gxf6 18. exf6 Rg8 19. Rad1 Qxf3 20. Rxe7+ Nxe7 21. Qxd7+ Kxd7 22. Bf5+ Ke8 23. Bd7+ Kf8 24. Bxe7# 1-0",
+  "time_class": "daily",
+  "time_control": "1/259200",
+  "end_time": 0,
+  "white": {
+   "username": "Anderssen",
+   "rating": 2600,
+   "result": "win"
+  },
+  "black": {
+   "username": "Dufresne",
+   "rating": 2400,
+   "result": "checkmated"
+  }
+ }
+]

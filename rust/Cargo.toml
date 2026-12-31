@@ -1,0 +1,21 @@
+[package]
+name = "analise-de-partidas"
+version = "2.0.0-alpha.1"
+edition = "2024"
+license = "GPL-3.0-or-later" # exigida pela shakmaty
+publish = false
+
+[dependencies]
+dioxus = { version = "0.7", default-features = false, features = ["desktop", "launch", "macro", "html", "signals", "hooks"] }
+percent-encoding = "2"
+pgn-reader = "0.30"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+shakmaty = "0.31"
+tokio = { version = "1", features = ["process", "io-util", "sync", "rt", "macros", "time"] }
+tw_merge = "0.1"
+
+[profile.release]
+lto = "thin"
+strip = true

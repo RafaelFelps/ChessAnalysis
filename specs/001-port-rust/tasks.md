@@ -14,10 +14,10 @@ description: "Tarefas do port para Rust"
 
 ## Phase 1: Setup
 
-- [ ] T001 Criar o pacote em `rust/Cargo.toml`, `rust/src/lib.rs` e `rust/src/main.rs`, com licença GPL-3.0 em `rust/LICENSE`
-- [ ] T002 [P] Criar `rust/tailwind.css` com as cores atuais nos tokens do RustUI e gerar `rust/assets/app.css`
-- [ ] T003 [P] Copiar do RustUI para `rust/src/ui/components/` só os componentes usados, com a licença MIT
-- [ ] T004 [P] Criar `.github/workflows/rust.yml` com testes e clippy em Windows e Linux, só para a branch, sem publicar Release
+- [X] T001 Criar o pacote em `rust/Cargo.toml`, `rust/src/lib.rs` e `rust/src/main.rs`, com licença GPL-3.0 em `rust/LICENSE`
+- [X] T002 [P] Criar `rust/tailwind.css` com as cores atuais nos tokens do RustUI e gerar `rust/assets/app.css`
+- [X] T003 [P] Copiar do RustUI para `rust/src/ui/components/` só os componentes usados, com a licença MIT
+- [X] T004 [P] Criar `.github/workflows/rust.yml` com testes e clippy em Windows e Linux, só para a branch, sem publicar Release
 
 ---
 
@@ -25,14 +25,14 @@ description: "Tarefas do port para Rust"
 
 **Purpose**: o cálculo, provado igual ao atual antes de qualquer tela
 
-- [ ] T005 Criar `rust/tests/paridade/gerar.mjs`, que roda o JavaScript atual sobre partidas da base CC0 do Lichess, com nicks trocados, e grava respostas do motor e saídas
-- [ ] T006 Implementar `rust/src/engine.rs`: início, busca, parada, tempo limite e queda do motor, conforme `contracts/externos.md`
-- [ ] T007 Implementar `rust/src/game.rs`: leitura do PGN, fases, relógio e tempo por lance, conforme `data-model.md` `Ply.phase`, `Ply.clock` e `Ply.timeSpent`
-- [ ] T008 Implementar `rust/src/analysis.rs`: avaliação, dez classes, precisão, fases e rating estimado, conforme `data-model.md` `Ply.cls`, `Eval.win` e `Eval.terminal`
-- [ ] T009 [P] Implementar `rust/src/brilliant.rs`
-- [ ] T010 [P] Implementar `rust/src/insights.rs` com os textos atuais
-- [ ] T011 Criar `rust/tests/paridade.rs` comparando T007 a T010 com as saídas do JavaScript
-- [ ] T012 [P] Implementar `rust/src/store.rs` com a tabela e as lojas de `data-model.md`, em pasta própria
+- [X] T005 Criar `rust/tests/paridade/gerar.mjs`, que roda o JavaScript atual sobre partidas da base CC0 do Lichess, com nicks trocados, e grava respostas do motor e saídas
+- [X] T006 Implementar `rust/src/engine.rs`: início, busca, parada, tempo limite e queda do motor, conforme `contracts/externos.md`
+- [X] T007 Implementar `rust/src/game.rs`: leitura do PGN, fases, relógio e tempo por lance, conforme `data-model.md` `Ply.phase`, `Ply.clock` e `Ply.timeSpent`
+- [X] T008 Implementar `rust/src/analysis.rs`: avaliação, dez classes, precisão, fases e rating estimado, conforme `data-model.md` `Ply.cls`, `Eval.win` e `Eval.terminal`
+- [X] T009 [P] Implementar `rust/src/brilliant.rs`
+- [X] T010 [P] Implementar `rust/src/insights.rs` com os textos atuais
+- [X] T011 Criar `rust/tests/paridade.rs` comparando T007 a T010 com as saídas do JavaScript
+- [X] T012 [P] Implementar `rust/src/store.rs` com a tabela e as lojas de `data-model.md`, em pasta própria
 
 **Checkpoint**: `cargo test` prova a igualdade do cálculo
 
