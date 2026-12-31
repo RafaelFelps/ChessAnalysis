@@ -22,4 +22,4 @@
 
 ## Notes
 
-- FR-010 deixa uma escolha para a aprovação: manter ou não o Stockfish 18 e o 17.1.
+- FR-010: o Rafael decidiu em 30/12/2026 manter só o Stockfish 19.

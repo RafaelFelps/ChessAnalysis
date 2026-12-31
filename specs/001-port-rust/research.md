@@ -26,7 +26,7 @@ Medições feitas em 30/12/2026 com um protótipo descartável, num Linux de 4 n
 | Atual 19 completo | 56 ms | 950 ms |
 
   Foram 6 posições e uma compilação própria para AVX2, sem as otimizações do binário oficial. Serve como ordem de grandeza.
-- **Alternatives considered**: manter 18 e 17.1. A versão 19 é a primeira com binário universal; as antigas exigem escolher um executável por tipo de processador e somam perto de 100 MB cada, pela rede neural embutida. A escolha é do Rafael.
+- **Alternatives considered**: manter 18 e 17.1. A versão 19 é a primeira com binário universal; as antigas exigem escolher um executável por tipo de processador e somam perto de 100 MB cada, pela rede neural embutida. O Rafael escolheu manter só o 19. O 19 Lite existe apenas no pacote stockfish.js, para WebAssembly.
 
 ## 4. Regras do xadrez e PGN
 

@@ -26,7 +26,7 @@ as telas são mostradas ao Rafael antes de receber a lógica; a versão atual s�
 
 **Performance Goals**: SC-002 e SC-003 da especificação
 
-**Constraints**: `main` e Releases intocadas; portátil com no máximo metade dos 308,7 MB atuais, com um só motor
+**Constraints**: `main` e Releases intocadas; portátil com no máximo metade dos 308,7 MB atuais
 
 **Scale/Scope**: cerca de 4.100 linhas de JavaScript de tela e cálculo, 455 de CSS, 4 telas
 
@@ -34,7 +34,7 @@ as telas são mostradas ao Rafael antes de receber a lógica; a versão atual s�
 
 | Princípio | Antes da pesquisa | Depois do desenho |
 |---|---|---|
-| I. Paridade | Passa | Passa, com FR-010 (motores) levado à aprovação |
+| I. Paridade | Passa | Passa; a saída dos outros motores (FR-010) foi decidida pelo Rafael |
 | II. Versão atual intocada | Passa | Passa: código em `rust/`; o `dados.json` só entra na última fase, com aval |
 | III. Menor código | Passa | Passa: um só pacote, sem camadas extras, sem servidor interno |
 | IV. Mesmo resultado | Passa | Passa: fase 2 cria a comparação antes das telas |

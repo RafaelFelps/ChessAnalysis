@@ -118,7 +118,7 @@ Verificar atualizações, com relatórios, planos e puzzles preservados.
 - **FR-007**: O app MUST guardar análises completas, relatórios, planos, progresso dos puzzles e preferências.
 - **FR-008**: O app MUST gerar o relatório de perfil com as cinco abas atuais.
 - **FR-009**: O app MUST oferecer as profundidades atuais (12, 16 e 20; no perfil 10, 12 e 14).
-- **FR-010**: O app MUST usar o Stockfish 19 completo. As opções Lite e de 1 thread saem. Manter ou não o 18 e o 17.1 é decisão do Rafael na aprovação do plano.
+- **FR-010**: O app MUST usar o Stockfish 19 completo. As opções 18, 17.1, Lite e de 1 thread saem (decisão do Rafael em 30/12/2026).
 - **FR-011**: O app MUST ter versão portátil e instalador para Windows, e AppImage e .deb para Linux.
 - **FR-012**: O botão Verificar atualizações MUST funcionar como hoje em cada tipo de instalação.
 - **FR-013**: Na troca, o app MUST trazer relatórios, planos, puzzles, análises e nicks da versão atual.
