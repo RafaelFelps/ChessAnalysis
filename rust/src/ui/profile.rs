@@ -126,7 +126,7 @@ fn Options(player: Player) -> Element {
                 }
             }
             Choices { legend: "Quantas partidas?", options: &[("Últimas 50", 50), ("Últimas 100", 100), ("Últimas 300", 300)], value: max }
-            Choices { legend: "Profundidade", options: &[("Rápida (10)", 10), ("Normal (12)", 12), ("Profunda (14)", 14)], value: depth }
+            Choices { legend: "Profundidade", options: &[("Rápida (12)", 12), ("Normal (16)", 16), ("Profunda (20)", 20)], value: depth }
             div {
                 Button {
                     class: "h-11 px-5 text-[15px] font-bold",
@@ -138,7 +138,7 @@ fn Options(player: Player) -> Element {
                 }
             }
             p { class: MUTED,
-                "A profundidade daqui vale só para o perfil: são muitas partidas de uma vez, então os números são menores que os das partidas avulsas. Com mais de um ritmo marcado, são as últimas partidas somando todos eles. A primeira análise leva alguns minutos; as próximas só avaliam as partidas novas."
+                "A profundidade daqui vale só para a análise de perfil. São muitas partidas de uma vez: quanto maior a profundidade, mais ela demora. Com mais de um ritmo marcado, são as últimas partidas somando todos eles. A primeira análise leva alguns minutos; as próximas só avaliam as partidas novas."
             }
         }
     }

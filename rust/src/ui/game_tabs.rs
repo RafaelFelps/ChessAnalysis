@@ -1,5 +1,5 @@
 //! Abas das partidas abertas, como as de um navegador. A análise segue em cada uma, mesmo fora da tela.
-use dioxus::prelude::*;
+use dioxus::{html::input_data::MouseButton, prelude::*};
 
 use super::components::{
     button::*,
@@ -43,6 +43,9 @@ pub fn GameTabs() -> Element {
                                 key: "{tab.raw.read().url}",
                                 class: "group relative -mb-px flex min-w-0 max-w-[260px] flex-1 items-center rounded-t-lg border border-b-0 text-[13px] transition-colors",
                                 class: if on { "border-border bg-background" } else { "border-transparent bg-foreground/5 hover:bg-foreground/10" },
+                                // sem isto o Windows entra no modo de rolagem pelo botão do meio
+                                onmousedown: move |e| if e.trigger_button() == Some(MouseButton::Auxiliary) { e.prevent_default() },
+                                onmouseup: move |e| if e.trigger_button() == Some(MouseButton::Auxiliary) { state.close(i) },
                                 Button {
                                     class: "h-9 min-w-0 flex-1 justify-start rounded-none pr-1 pl-3 text-[13px] hover:bg-transparent active:scale-100 dark:hover:bg-transparent",
                                     variant: ButtonVariant::Ghost,
