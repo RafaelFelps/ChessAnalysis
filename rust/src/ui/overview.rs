@@ -52,7 +52,9 @@ pub fn OverviewTab(report: Rc<Report>) -> Element {
         Skills { skills: o.skills.clone() }
         if !o.ratings.is_empty() { RatingCard { ratings: o.ratings.clone() } }
         div { class: "mt-3 grid grid-cols-1 gap-3 md:grid-cols-2",
-            if !o.accuracy.is_empty() { AccuracyCard { values: o.accuracy.clone(), step: o.accuracy_step } }
+            if !o.accuracy.is_empty() {
+                LineCard { title: "Evolução da precisão", note: "Média a cada {o.accuracy_step} partidas, da mais antiga à mais nova", values: o.accuracy.clone(), digits: 1 }
+            }
             Card { class: "gap-0 px-4 py-3.5",
                 h3 { class: "mb-2 text-[15px] font-bold", "Precisão por fase" }
                 div { class: "grid gap-2",
@@ -253,8 +255,9 @@ fn RatingCard(ratings: Vec<(String, Vec<RatingPoint>)>) -> Element {
 
 // ---------- os outros cartões ----------
 
+/// Poucos valores ligados por uma linha
 #[component]
-fn AccuracyCard(values: Vec<f64>, step: usize) -> Element {
+pub fn LineCard(title: &'static str, note: String, values: Vec<f64>, digits: usize) -> Element {
     let ends = values.iter().fold((f64::MAX, f64::MIN), |m, v| (m.0.min(*v), m.1.max(*v)));
     let last = values.len() - 1;
     // folga de 10% nos lados e nunca menos de 10 pontos de altura, para não exagerar diferenças pequenas
@@ -262,14 +265,16 @@ fn AccuracyCard(values: Vec<f64>, step: usize) -> Element {
     let dots: Vec<(f64, f64, String)> = values
         .iter()
         .enumerate()
-        .map(|(i, v)| (10.0 + 80.0 * i as f64 / last.max(1) as f64, 55.0 - 60.0 * (v - middle) / height, fixed(*v, 1).replace('.', ",")))
+        .map(|(i, v)| {
+            (10.0 + 80.0 * i as f64 / last.max(1) as f64, 55.0 - 60.0 * (v - middle) / height, fixed(*v, digits).replace('.', ","))
+        })
         .collect();
     let below = |i: usize| [i.checked_sub(1), Some(i + 1)].into_iter().flatten().filter_map(|k| values.get(k)).all(|v| *v > values[i]);
     let line: String = dots.iter().map(|(x, y, _)| format!("{x},{y} ")).collect();
     rsx! {
         Card { class: "gap-0 px-4 py-3.5",
-            h3 { class: "text-[15px] font-bold", "Evolução da precisão" }
-            p { class: MUTED, "Média a cada {step} partidas, da mais antiga à mais nova" }
+            h3 { class: "text-[15px] font-bold", "{title}" }
+            p { class: MUTED, "{note}" }
             div { class: "relative mt-2 min-h-32 flex-1",
                 svg { class: "absolute inset-0 size-full", view_box: "0 0 100 100", preserve_aspect_ratio: "none",
                     polyline { points: "{line}", fill: "none", stroke: "var(--primary)", stroke_width: "3", stroke_linejoin: "round", "vector-effect": "non-scaling-stroke" }
@@ -314,10 +319,10 @@ fn StartCard(week: Week) -> Element {
     rsx! {
         Card { class: "gap-0 px-4 py-3.5",
             p { class: MUTED, "Por onde começar" }
-            h3 { class: "mt-0.5 mb-1.5 text-lg font-bold", {week.title.split_once(": ").map_or(week.title.as_str(), |t| t.1)} }
-            p { class: MUTED, "{week.why} É a primeira semana do seu plano." }
+            h3 { class: "mt-0.5 mb-1.5 text-lg font-bold", "{week.title}" }
+            p { class: MUTED, "{week.why} É o foco do seu plano." }
             p { class: "mt-2 text-[13px]", b { "Hábito: " } "{week.habit}" }
-            div { Button { class: "mt-2.5", variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| tab.set("plan".into()), "Ver plano de 30 dias" } }
+            div { Button { class: "mt-2.5", variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| tab.set("plan".into()), "Ver plano de 7 dias" } }
         }
     }
 }

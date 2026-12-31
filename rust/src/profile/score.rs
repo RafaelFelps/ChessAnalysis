@@ -90,6 +90,21 @@ fn share(n: usize, all: usize) -> Option<f64> {
     (all > 0).then(|| 100.0 * n as f64 / all as f64)
 }
 
+fn all_punished<'a>(games: impl Iterator<Item = &'a Digest>) -> (usize, usize) {
+    games.fold((0, 0), |sum, g| {
+        let white = g.color == 'w';
+        let wins: Vec<f64> = g.evals.iter().map(|e| if white { e.win } else { 100.0 - e.win }).collect();
+        let (used, all) = punished(&wins, white);
+        (sum.0 + used, sum.1 + all)
+    })
+}
+
+/// % dos erros graves do adversário que foram aproveitados
+pub(super) fn punished_share(games: &[&Digest]) -> Option<f64> {
+    let (used, all) = all_punished(games.iter().copied());
+    share(used, all)
+}
+
 fn comma(x: f64) -> String {
     fixed(x, 1).replace('.', ",")
 }
@@ -97,12 +112,7 @@ fn comma(x: f64) -> String {
 fn skills(games: &[Digest], report: &Report) -> [Skill; 5] {
     let ahead: Vec<&Digest> = games.iter().filter(|g| g.peak_win >= 85.0).collect();
     let won = ahead.iter().filter(|g| g.outcome == Outcome::Win).count();
-    let (used, gifts) = games.iter().fold((0, 0), |sum, g| {
-        let white = g.color == 'w';
-        let wins: Vec<f64> = g.evals.iter().map(|e| if white { e.win } else { 100.0 - e.win }).collect();
-        let (used, all) = punished(&wins, white);
-        (sum.0 + used, sum.1 + all)
-    });
+    let (used, gifts) = all_punished(games.iter());
     let graves = games.iter().flat_map(|g| &g.errors).filter(|e| e.is_grave()).count();
     let per_game = graves as f64 / games.len().max(1) as f64;
     let timed = games.iter().filter(|g| g.raw.time_class != "daily").count();

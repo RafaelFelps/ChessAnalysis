@@ -5,7 +5,7 @@ use analise_de_partidas::{
     engine::Search,
     game::{Game, Phase, fen, parse_game},
     insights::{build_insights, describe_move},
-    profile::{Cache, Theme, build_plan, build_puzzles, build_report, digest_game},
+    profile::{Cache, Theme, build_plan, build_puzzles, build_report, digest_game, new_games},
     sources::{RawGame, opening_name, outcome_for},
 };
 use serde_json::{Map, Value, json};
@@ -165,5 +165,19 @@ async fn perfil_igual_ao_do_javascript() {
 
     let puzzles = build_puzzles(&digests, 8, 4, async |fen, _| replay(&deep, fen).await, |_| {}).await.unwrap();
     assert_same(&json!(puzzles), &want["puzzles"], "puzzles");
-    assert_same(&json!(build_plan(&report, &puzzles)), &want["plano"], "plano");
+    // a semana é a primeira do plano de 30 dias, com outro fechamento
+    let (mut plan, mut first) = (json!(build_plan(&report, &puzzles.iter().collect::<Vec<_>>())), want["plano"][0].clone());
+    first["title"] = json!(first["title"].as_str().unwrap().strip_prefix("Semana 1: ").unwrap());
+    first = serde_json::from_str(&first.to_string().replace("hábito da semana", "hábito do plano")).unwrap();
+    for week in [&mut plan, &mut first] {
+        assert!(week["days"].as_array_mut().unwrap().pop().is_some());
+    }
+    assert_same(&plan, &first, "plano");
+
+    // a evolução separa as partidas novas das que a análise anterior já tinha
+    digests.sort_by_key(|g| g.raw.end_time);
+    let base = &digests[..digests.len() - 3];
+    let last = base.last().unwrap().raw.end_time;
+    assert_eq!(new_games(base, &digests).len(), digests.iter().filter(|g| g.raw.end_time > last).count());
+    assert!(new_games(&digests, &digests).is_empty());
 }

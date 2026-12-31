@@ -67,7 +67,7 @@ mostrando o andamento. Análises prontas ficam guardadas.
 ### User Story 4 - Analisar o perfil (Priority: P3)
 
 O jogador analisa as últimas 50, 100 ou 300 partidas e recebe derrotas, erros repetidos, estilo, plano
-de 30 dias e puzzles.
+de 7 dias e puzzles.
 
 **Why this priority**: é a parte maior e usa tudo o que as anteriores entregam.
 

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use crate::sources::Site;
 
 mod digest;
+mod evolution;
 mod plan;
 mod puzzles;
 mod report;
@@ -12,9 +13,10 @@ mod score;
 mod style;
 
 pub use digest::{Cache, Digest, GameError, Theme, digest_game, digest_key};
+pub use evolution::{Change, MIN_NEW, PastPlan, close_plan, new_games};
 #[cfg(test)]
 pub use plan::drills;
-pub use plan::{Day, Week, build_plan};
+pub use plan::{AGAIN, Day, REDO, Week, build_plan};
 pub use puzzles::{Puzzle, build_puzzles};
 pub use report::{Example, Opening, Report, build_report};
 pub use score::{Level, Overview, PHASES, RatingPoint, Skill, build_overview};
@@ -35,15 +37,48 @@ pub struct Saved {
     pub failed: usize,
     pub digest_keys: Vec<String>,
     pub puzzles: Vec<Puzzle>,
+    /// Uma semana só. Os relatórios guardados com o plano de 30 dias têm mais, até passar por `upgrade`.
     pub plan: Vec<Week>,
     pub progress: Progress,
+    /// Planos já fechados, do mais antigo ao mais novo
+    #[serde(default)]
+    pub past: Vec<PastPlan>,
+    /// Resumos com que o plano atual começou. Vazio: os mesmos do relatório.
+    #[serde(default)]
+    pub base_keys: Vec<String>,
+    /// Partidas novas desde então, ainda poucas para medir a evolução
+    #[serde(default)]
+    pub pending: usize,
 }
 
 impl Saved {
     /// Uma análise nova do mesmo jogador, no mesmo site e nos mesmos ritmos, toma o lugar da antiga
     pub fn id(&self) -> String {
-        format!("{}:{}:{}", self.site.key(), self.username, self.classes.join("+"))
+        report_id(self.site, &self.username, &self.classes)
     }
+
+    /// Troca o plano de 30 dias pela primeira semana dele, com o que já foi feito nela
+    pub fn upgrade(&mut self) {
+        if self.plan.len() > 1 {
+            self.plan.truncate(1);
+            self.plan = self.plan.drain(..).map(plan::first_week).collect();
+            let p = &mut self.progress;
+            // o último dia mudou de tarefas
+            p.days.retain(|d| *d < 7);
+            p.tasks.retain(|t| t.0 < 7);
+            p.drills.retain(|d, _| *d < 7);
+        }
+    }
+
+    /// Ainda sem acerto de primeira, entre os já tentados
+    pub fn to_redo(&self) -> usize {
+        self.puzzles.iter().filter(|p| self.progress.puzzles.get(&p.id) == Some(&false)).count()
+    }
+}
+
+pub fn report_id<S: AsRef<str>>(site: Site, nick: &str, classes: &[S]) -> String {
+    let classes: Vec<&str> = classes.iter().map(AsRef::as_ref).collect();
+    format!("{}:{nick}:{}", site.key(), classes.join("+"))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

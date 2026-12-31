@@ -117,7 +117,7 @@ pub fn next(topic: &str, range: Range, tried: &HashMap<String, bool>, current: O
     order.first().copied()
 }
 
-/// O que uma tarefa do plano de 30 dias pede para resolver aqui
+/// O que uma tarefa do plano de 7 dias pede para resolver aqui
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Drill {
     pub topic: &'static str,

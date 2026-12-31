@@ -8,9 +8,9 @@ use super::{
     board::{Arrow, Board, GREEN, RED, toggle_mark},
     components::{button::*, card::*, checkbox::Checkbox, collapsible::*, icons::*, input::*, progress::Progress, table::*, tabs::*},
     date,
-    overview::OverviewTab,
+    overview::{LineCard, OverviewTab},
     plural,
-    profile_state::{Choice, PUZZLES, Player, ProfileState},
+    profile_state::{AMOUNTS, Choice, PUZZLES, Player, ProfileState},
     state::{State, last_nick},
     time_class,
     training::{Goal, TrainingState},
@@ -18,12 +18,12 @@ use super::{
 use crate::{
     analysis::fixed,
     game::{Ply, from_fen},
-    profile::{Example, GameError, Opening, PHASES, Puzzle, Report, Week},
+    profile::{AGAIN, Change, Day, Example, GameError, MIN_NEW, Opening, PHASES, PastPlan, Puzzle, REDO, Report},
     training::drill,
 };
 
 pub const MUTED: &str = "text-[13px] text-muted-foreground";
-const DELETE: &str = "Apaga o relatório, o plano de 30 dias e o progresso dos puzzles";
+const DELETE: &str = "Apaga o relatório, o plano, o histórico dos planos e o progresso dos puzzles";
 const ROW: &str = "w-full cursor-pointer rounded-lg bg-secondary px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent";
 
 fn classes(list: &[String]) -> String {
@@ -62,7 +62,7 @@ pub fn Setup() -> Element {
         div { class: "mx-auto max-w-[720px]",
             h1 { class: "mt-3 mb-2 text-[28px] leading-tight font-bold", "Análise de perfil" }
             p { class: "text-muted-foreground",
-                "Analisa suas últimas partidas nos ritmos que você escolher e mostra por que você perde, quais erros repete, seu estilo de jogo, um plano de 30 dias e puzzles tirados dos seus próprios erros."
+                "Analisa suas últimas partidas nos ritmos que você escolher e mostra por que você perde, quais erros repete, seu estilo de jogo, um plano de 7 dias e puzzles tirados dos seus próprios erros."
             }
             div { class: "mt-5", SiteChoice { site } }
             form { class: "mt-3.5 mb-4 flex gap-2", onsubmit: find,
@@ -126,7 +126,7 @@ fn Options(player: Player) -> Element {
                     }
                 }
             }
-            Choices { legend: "Quantas partidas?", options: &[("Últimas 50", 50), ("Últimas 100", 100), ("Últimas 300", 300)], value: max }
+            Choices { legend: "Quantas partidas?", options: AMOUNTS, value: max }
             Choices { legend: "Profundidade", options: &[("Rápida (12)", 12), ("Normal (16)", 16), ("Profunda (20)", 20)], value: depth }
             div {
                 Button {
@@ -169,7 +169,7 @@ const TABS: [(&str, &str); 6] = [
     ("losses", "Derrotas"),
     ("errors", "Erros repetidos"),
     ("style", "Estilo de jogo"),
-    ("plan", "Plano de 30 dias"),
+    ("plan", "Plano de 7 dias"),
     ("puzzles", "Puzzles"),
 ];
 
@@ -457,86 +457,185 @@ fn OpeningTable(title: &'static str, list: Vec<Opening>) -> Element {
 #[component]
 fn Plan() -> Element {
     let ProfileState { open, .. } = use_context();
-    // abre a semana do primeiro dia pendente
-    let first = use_hook(|| {
-        let open = open.peek();
-        let saved = open.as_ref()?;
-        saved.plan.iter().position(|w| w.days.iter().any(|d| !saved.progress.days.contains(&d.n)))
-    });
     let open = open.read();
     let Some(saved) = open.as_ref() else { return rsx! {} };
-    let total: usize = saved.plan.iter().map(|w| w.days.len()).sum();
+    let Some(week) = saved.plan.first().cloned() else { return rsx! {} };
+    let scores: Vec<f64> =
+        saved.past.first().and_then(|w| w.before).into_iter().chain(saved.past.iter().filter_map(|w| w.score)).map(f64::from).collect();
+    let done = |n: u32| saved.progress.days.contains(&n);
+    let current = week.days.iter().map(|d| d.n).find(|n| !done(*n));
+    let number = saved.past.len() + 1;
     rsx! {
-        Headline { "{saved.progress.days.len()} de {total} dias concluídos" }
-        p { class: "my-2 {MUTED}", "Cerca de 30 a 45 minutos por dia. As três primeiras semanas atacam o que mais custou partidas para você, nessa ordem. Uma nova análise nos mesmos ritmos gera um plano novo." }
-        for (i, week) in saved.plan.iter().cloned().enumerate() {
-            WeekCard { key: "{i}", week, open: first == Some(i) }
+        if let Some(past) = saved.past.last() {
+            div { class: "mb-3 grid grid-cols-1 gap-3 md:grid-cols-[1.35fr_1fr]",
+                PlanResult { past: past.clone(), number: number - 1 }
+                if scores.len() > 1 {
+                    LineCard { title: "Sua evolução", note: "A nota inicial e, depois, a nota só das partidas novas de cada análise", values: scores[scores.len().saturating_sub(8)..].to_vec(), digits: 0 }
+                }
+            }
+        }
+        Card { class: "gap-0 px-4 py-3.5",
+            div { class: "flex items-center justify-between gap-4",
+                div {
+                    span { class: "text-xs font-bold text-primary uppercase", "Plano {number}" }
+                    h3 { class: "text-xl leading-tight font-bold", "{week.title}" }
+                    p { class: "mt-0.5 {MUTED}", "{week.why} É o que mais custou partidas para você." }
+                }
+                div { class: "flex-none text-right",
+                    b { class: "text-2xl tabular-nums", "{saved.progress.days.len()} de {week.days.len()}" }
+                    p { class: MUTED, "dias concluídos" }
+                }
+            }
+            div { class: "mt-3.5 grid grid-cols-7 gap-2", "aria-hidden": "true",
+                for d in &week.days {
+                    div {
+                        key: "{d.n}",
+                        class: "rounded-lg border py-2 text-center text-xs text-muted-foreground",
+                        class: if done(d.n) { "border-transparent bg-primary/20" } else if current == Some(d.n) { "border-primary ring-1 ring-primary" },
+                        "Dia"
+                        b { class: if done(d.n) { "block text-[17px] leading-tight text-primary" } else { "block text-[17px] leading-tight text-foreground" }, "{d.n}" }
+                    }
+                }
+            }
+            p { class: "mt-3 rounded-lg bg-secondary px-3 py-2 text-sm", b { "Hábito do plano: " } "{week.habit}" }
+        }
+        p { class: "my-2.5 {MUTED}", "Cerca de 30 a 45 minutos por dia, sem data marcada: se você pular um dia, o plano espera. Analise de novo quando quiser: a evolução é medida nas partidas jogadas desde a última análise."
+            if !saved.base_keys.is_empty() { b { class: "text-foreground", " Partidas novas até agora: {saved.pending}. Com {MIN_NEW}, saem o resultado e o próximo plano." } }
+        }
+        Card { class: "gap-0 py-0",
+            // a chave muda com o dia atual: ao concluir um dia, ele fecha e o próximo abre; o 7 fica sempre à vista
+            for d in week.days { DayRow { key: "{d.n}{current == Some(d.n)}", open: current == Some(d.n) || d.n == 7, day: d } }
+        }
+        if !saved.past.is_empty() {
+            Heading { "Planos anteriores" }
+            Card { class: "gap-0 px-4 py-1",
+                for (i, w) in saved.past.iter().enumerate().rev() {
+                    div { key: "{i}", class: "flex flex-wrap justify-between gap-x-4 border-b py-2.5 text-sm last:border-b-0",
+                        span { b { "Plano {i + 1}" } " · {w.title} " span { class: "text-muted-foreground", "· {w.days} de 7 dias" } }
+                        span { class: "text-muted-foreground tabular-nums",
+                            {plural(w.games.0, "partida nova", "partidas novas")}
+                            if let Some(score) = w.score { ", nota " b { class: "text-foreground", "{score}" } }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
+/// Cor de uma mudança: melhor, pior ou igual
+const fn tone(better: Option<bool>) -> &'static str {
+    match better {
+        Some(true) => "text-primary",
+        Some(false) => "text-bad",
+        None => "text-muted-foreground",
+    }
+}
+
 #[component]
-fn WeekCard(week: Week, open: bool) -> Element {
+fn PlanResult(past: PastPlan, number: usize) -> Element {
+    let (new, before) = past.games;
+    let show = |c: &Change, x: f64| format!("{}{}", fixed(x, 1).replace('.', ","), if c.percent { "%" } else { "" });
+    let change = |c: &Change| {
+        let d = c.after - c.before;
+        format!("{}{}", if d < 0.0 { "−" } else { "+" }, fixed(d.abs(), 1).replace('.', ","))
+    };
+    rsx! {
+        Card { class: "gap-0 px-4 py-3.5",
+            span { class: "text-xs font-bold text-primary uppercase", "Resultado do plano {number}" }
+            h3 { class: "text-xl leading-tight font-bold", "{past.headline}" }
+                p { class: "mt-0.5 {MUTED}", {plural(new, "partida nova", "partidas novas")} " contra as {before} da análise anterior." }
+                Table { class: "mt-2",
+                    TableHeader { class: "static bg-transparent",
+                        TableRow { TableHead { class: "h-8" } for name in ["antes", "agora", "mudança"] { TableHead { key: "{name}", class: "h-8 text-right text-xs", "{name}" } } }
+                    }
+                    TableBody {
+                        for c in &past.changes {
+                            TableRow { key: "{c.label}",
+                                TableCell { class: "px-1 py-2", "{c.label}" if c.focus { span { class: "ml-1.5 text-[11px] font-bold text-primary uppercase", "Foco" } } }
+                                TableCell { class: "px-1 py-2 text-right tabular-nums", {show(c, c.before)} }
+                                TableCell { class: "px-1 py-2 text-right tabular-nums", {show(c, c.after)} }
+                                TableCell { class: "px-1 py-2 text-right font-bold tabular-nums {tone(c.better())}", {change(c)} }
+                            }
+                        }
+                    }
+                }
+        }
+    }
+}
+
+/// Aba do relatório em que a tarefa se faz
+fn place(task: &str) -> Option<(&'static str, &'static str)> {
+    if task.contains("Erros repetidos") {
+        Some(("errors", "Ver erros repetidos"))
+    } else if ["derrotas", "perdeu", "levou mate"].iter().any(|w| task.contains(w)) {
+        Some(("losses", "Ver derrotas"))
+    } else {
+        None
+    }
+}
+
+#[component]
+fn DayRow(day: Day, open: bool) -> Element {
     let profile = use_context::<ProfileState>();
-    let ProfileState { mut tab, mut puzzle, .. } = profile;
+    let ProfileState { mut tab, mut puzzle, job, .. } = profile;
     let training = use_context::<TrainingState>();
     let current = profile.open.read();
     let Some(saved) = current.as_ref() else { return rsx! {} };
+    let n = day.n;
+    let mine = day.puzzle.as_ref().and_then(|id| saved.puzzles.iter().position(|p| p.id == *id));
+    let tasks: Vec<String> = day.tasks.iter().cloned().chain(mine.map(|i| format!("Resolva o puzzle {} dos seus erros.", i + 1))).collect();
+    let count = tasks.len();
+    let done = saved.progress.days.contains(&n);
+    let ready = (0..count).filter(|i| saved.progress.task_done(n, *i)).count();
+    let redo = saved.to_redo();
     rsx! {
-            Collapsible { class: "group/week mb-2 rounded-lg border bg-card", default_open: open,
-                CollapsibleTrigger { class: "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3.5 py-3 text-left transition-colors hover:bg-secondary",
-                    ChevronRight { class: "size-4 flex-none text-muted-foreground transition-transform group-data-[state=open]/week:rotate-90" }
-                    span { b { class: "text-[15px]", "{week.title}" } span { class: "block {MUTED}", "{week.why}" } }
+        Collapsible { class: "group/day border-b last:border-b-0", default_open: open,
+            div { class: "flex items-center gap-2.5 pl-4",
+                Checkbox { class: "border-muted-foreground", checked: done, aria_label: "Dia {n} concluído", on_change: move |on| profile.update(|s| s.progress.set_day(n, on)) }
+                CollapsibleTrigger { class: "flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pr-4 text-left",
+                    b { class: if done { "flex-none text-muted-foreground" } else { "flex-none" }, "Dia {n}" }
+                    small { class: "min-w-0 flex-1 truncate text-right {MUTED}", if ready > 0 { "{ready} de {count} tarefas" } else { {tasks[0].clone()} } }
+                    ChevronRight { class: "size-4 flex-none text-muted-foreground transition-transform group-data-[state=open]/day:rotate-90" }
                 }
-                CollapsibleContent { class: "overflow-hidden px-3.5",
-                    p { class: "mb-2 rounded-lg bg-secondary px-3 py-2 text-sm", b { "Hábito: " } "{week.habit}" }
-                    for d in week.days {
+            }
+            CollapsibleContent { class: "overflow-hidden px-4",
+                ul { class: "grid gap-2.5 pb-3.5 pl-6.5",
+                    for (i, t) in tasks.into_iter().enumerate() {
                         {
-                            let (n, count) = (d.n, d.tasks.len());
-                            let done = saved.progress.days.contains(&n);
-                            let mine = d.puzzle.as_ref().and_then(|id| Some((saved.puzzles.iter().position(|p| p.id == *id)?, saved.progress.puzzles.get(id) == Some(&true))));
+                            let ready = saved.progress.task_done(n, i);
+                            let goal = drill(&t).map(|x| Goal {
+                                report: (saved.id(), saved.created_at),
+                                day: n,
+                                task: (i, count),
+                                topic: x.topic,
+                                strict: x.strict,
+                                solved: saved.progress.drills.get(&n).copied().unwrap_or(0),
+                                count: x.count,
+                                rating: (profile.rating)(),
+                            });
+                            let button = |label: String, act: EventHandler<()>| rsx! { Button { class: "ml-auto", variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| act.call(()), "{label}" } };
                             rsx! {
-                                div { key: "{n}", class: "border-t py-2.5",
-                                    label { class: "flex w-fit cursor-pointer items-center gap-2",
-                                        Checkbox { class: "border-muted-foreground", checked: done, aria_label: "Dia {n} concluído", on_change: move |on| profile.update(|s| s.progress.set_day(n, on)) }
-                                        b { "Dia {n}" }
-                                    }
-                                    ul { class: "my-1.5 grid gap-1.5 pl-6",
-                                        for (i, t) in d.tasks.into_iter().enumerate() {
-                                            li { key: "{i}", class: "flex flex-wrap items-center gap-2",
-                                                {
-                                                    let ready = saved.progress.task_done(n, i);
-                                                    let goal = drill(&t).map(|x| Goal {
-                                                        report: (saved.id(), saved.created_at),
-                                                        day: n,
-                                                        task: (i, count),
-                                                        topic: x.topic,
-                                                        strict: x.strict,
-                                                        solved: saved.progress.drills.get(&n).copied().unwrap_or(0),
-                                                        count: x.count,
-                                                    rating: (profile.rating)(),
-                                                    });
-                                                    rsx! {
-                                                        Checkbox { class: "border-muted-foreground", checked: ready, aria_label: "{t}", on_change: move |on| profile.update(|s| s.progress.set_task(n, i, count, on)) }
-                                                        span { class: if ready { "text-muted-foreground line-through" }, "{t}" }
-                                                        if let Some(goal) = goal.filter(|_| !ready) {
-                                                            {
-                                                                let solved = goal.solved;
-                                                                let count = goal.count;
-                                                                rsx! {
-                                                            Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| { training.start(goal.clone()) },
-                                                                "Resolver puzzles" if solved > 0 { " ({solved} de {count})" }
-                                                            }
-    }
-    }
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                li { key: "{i}", class: "flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-1.5",
+                                    Checkbox { class: "border-muted-foreground", checked: ready, aria_label: "{t}", on_change: move |on| profile.update(|s| s.progress.set_task(n, i, count, on)) }
+                                    span { class: if ready { "min-w-0 flex-1 text-muted-foreground line-through" } else { "min-w-0 flex-1" }, "{t}" }
+                                    if t == AGAIN {
+                                        Button { size: ButtonSize::Sm, disabled: job.read().is_some(), onclick: move |_| profile.start_again(), "Analisar de novo" }
+                                    } else if ready {
+                                    } else if let Some(goal) = goal {
+                                        Button {
+                                            size: ButtonSize::Sm,
+                                            onclick: { let goal = goal.clone(); move |_| training.start(goal.clone()) },
+                                            "Resolver puzzles" if goal.solved > 0 { " ({goal.solved} de {goal.count})" }
                                         }
-                                    }
-                                    if let Some((i, ok)) = mine {
-                                        Button { class: "ml-6", variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| { puzzle.set(i); tab.set("puzzles".into()) }, "Puzzle {i + 1} dos seus erros" if ok { " (resolvido)" } }
+                                    } else if t == REDO {
+                                        if redo > 0 {
+                                            {button(format!("Refazer ({redo})"), EventHandler::new(move |()| { profile.show_redo(); tab.set("puzzles".into()) }))}
+                                        }
+                                    } else if let Some(k) = mine.filter(|_| i + 1 == count) {
+                                        {button("Abrir puzzle".into(), EventHandler::new(move |()| { puzzle.set(k); tab.set("puzzles".into()) }))}
+                                    } else if let Some((to, label)) = place(&t) {
+                                        {button(label.into(), EventHandler::new(move |()| tab.set(to.into())))}
                                     }
                                 }
                             }
@@ -545,6 +644,7 @@ fn WeekCard(week: Week, open: bool) -> Element {
                 }
             }
         }
+    }
 }
 
 /// A tentativa em andamento num puzzle
@@ -594,13 +694,16 @@ fn PuzzleBoard(index: Signal<usize>) -> Element {
         }
     };
     let onmove = {
-        let (pos, accepted, mut mark) = (pos.clone(), p.accepted.clone(), mark.clone());
+        let (pos, accepted, task, mut mark) = (pos.clone(), p.accepted.clone(), p.id.clone(), mark.clone());
         move |m: Move| {
             marks.write().clear();
             hint.set(false);
             let ply = Ply::new(&pos, m, 0);
             // qualquer mate também resolve
             let right = accepted.contains(&m.to_uci(CastlingMode::Standard).to_string()) || ply.san.ends_with('#');
+            if right {
+                profile.solve_task(&task);
+            }
             attempt.set(if right { Attempt::Right(Box::new(ply)) } else { Attempt::Wrong(ply.uci, ply.san) });
             mark(right);
         }

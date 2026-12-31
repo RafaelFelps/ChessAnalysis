@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// % de chance de vitória a partir da qual a posição conta como ganha
-const WON: f64 = 75.0;
+pub(super) const WON: f64 = 75.0;
 /// Partidas em cada lista da tela
 const LIST_MAX: usize = 12;
 

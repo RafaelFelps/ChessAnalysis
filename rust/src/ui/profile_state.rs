@@ -14,8 +14,11 @@ use super::{
 use crate::{
     engine::{parallel, search},
     jobs::Turn,
-    profile::{Cache, Digest, Overview, Report, Saved, build_overview, build_plan, build_puzzles, build_report, digest_game, digest_key},
-    sources::{Site, last_games, player_counts},
+    profile::{
+        Cache, Digest, MIN_NEW, Overview, Progress, Puzzle, Report, Saved, build_overview, build_plan, build_puzzles, build_report,
+        close_plan, digest_game, digest_key, new_games, report_id,
+    },
+    sources::{SPEEDS, Site, last_games, player_counts},
     store::Shop,
     training::Rating,
 };
@@ -45,6 +48,9 @@ pub struct ProfileState {
     pub puzzle: Signal<usize>,
     task: Signal<Option<Task>>,
 }
+
+/// Quantas partidas uma análise pode ter
+pub const AMOUNTS: &[(&str, usize)] = &[("Últimas 50", 50), ("Últimas 100", 100), ("Últimas 300", 300)];
 
 #[derive(Clone, PartialEq)]
 pub struct Player {
@@ -124,6 +130,18 @@ impl ProfileState {
         })));
     }
 
+    /// Fecha o plano: a mesma análise, com as partidas de agora
+    pub fn start_again(self) {
+        let Some(saved) = self.open.peek().clone() else { return };
+        self.close();
+        self.start(Choice {
+            player: Player { site: saved.site, nick: saved.username, counts: vec![] },
+            classes: SPEEDS.into_iter().filter(|s| saved.classes.iter().any(|c| c == s)).collect(),
+            max: AMOUNTS.iter().map(|a| a.1).find(|n| *n >= saved.games + saved.failed).unwrap_or(300),
+            depth: saved.depth,
+        });
+    }
+
     /// As partidas já resumidas ficam guardadas
     pub fn stop(mut self) {
         if let Some(task) = self.task.take() {
@@ -188,6 +206,17 @@ impl ProfileState {
         progress(0);
         let deep = async |fen: String, depth: u32| search(&fen, depth, 3, &turn).await;
         let puzzles = build_puzzles(&digests, PUZZLES, parallel(), deep, progress).await.map_err(engine_error)?;
+        let load = |keys: &[String]| -> Vec<Digest> { keys.iter().filter_map(|k| stored(Shop::Digests, k)).collect() };
+        let mut old = stored::<Saved>(Shop::Reports, &report_id(site, nick, classes));
+        let mut base_keys = vec![];
+        let mut base = vec![];
+        if let Some(old) = &mut old {
+            old.upgrade();
+            base_keys = if old.base_keys.is_empty() { old.digest_keys.clone() } else { old.base_keys.clone() };
+            base = load(&base_keys);
+        }
+        let pending = new_games(&base, &digests).len();
+        let news = old.is_some();
         let mut saved = Saved {
             username: nick.clone(),
             site,
@@ -197,17 +226,35 @@ impl ProfileState {
             games: digests.len(),
             failed,
             digest_keys: digests.iter().map(|g| key(&g.raw.url)).collect(),
-            plan: build_plan(&report, &puzzles),
+            plan: vec![],
             puzzles,
-            progress: Default::default(),
+            progress: Progress::default(),
+            past: vec![],
+            base_keys: vec![],
+            pending: 0,
         };
-        // puzzles já resolvidos continuam marcados; o plano começa do zero
-        if let Some(old) = stored::<Saved>(Shop::Reports, &saved.id()) {
-            saved.progress.puzzles = old.progress.puzzles;
+        match old {
+            // poucas partidas novas: o plano continua, e elas se somam às próximas
+            Some(old) if !base.is_empty() && pending < MIN_NEW => {
+                saved = Saved { plan: old.plan, puzzles: old.puzzles, progress: old.progress, past: old.past, base_keys, pending, ..saved };
+            }
+            old => {
+                if let Some(mut old) = old {
+                    saved.past = std::mem::take(&mut old.past);
+                    saved.past.extend(close_plan(&old, &base, &digests));
+                    // puzzles já resolvidos continuam marcados e não voltam ao plano
+                    saved.progress.puzzles = old.progress.puzzles;
+                }
+                let fresh: Vec<&Puzzle> = saved.puzzles.iter().filter(|p| saved.progress.puzzles.get(&p.id) != Some(&true)).collect();
+                saved.plan = vec![build_plan(&report, &fresh)];
+            }
         }
         store(Shop::Reports, &saved.id(), &saved);
         self.list.set(saved_reports());
         self.show(saved, report, &digests);
+        if news {
+            self.tab.set("plan".into());
+        }
         Ok(())
     }
 
@@ -227,7 +274,8 @@ impl ProfileState {
 
     pub fn open_saved(mut self, id: &str) {
         self.error.set(String::new());
-        let Some(saved) = stored::<Saved>(Shop::Reports, id) else { return self.list.set(saved_reports()) };
+        let Some(mut saved) = stored::<Saved>(Shop::Reports, id) else { return self.list.set(saved_reports()) };
+        saved.upgrade();
         let digests: Vec<Digest> = saved.digest_keys.iter().filter_map(|k| stored(Shop::Digests, k)).collect();
         if digests.is_empty() {
             return self.error.set("Os dados dessa análise não estão mais salvos. Rode a análise de novo.".into());
@@ -268,9 +316,25 @@ impl ProfileState {
         if self.open.peek().as_ref().is_some_and(|s| s.id() == *id) {
             self.update(solve);
         } else if let Some(mut saved) = stored::<Saved>(Shop::Reports, id) {
+            saved.upgrade();
             solve(&mut saved);
             store(Shop::Reports, id, &saved);
         }
+    }
+
+    /// Marca no plano a tarefa de resolver este puzzle dos próprios erros
+    pub fn solve_task(self, puzzle: &str) {
+        self.update(|s| {
+            if let Some(d) = s.plan.first().and_then(|w| w.days.iter().find(|d| d.puzzle.as_deref() == Some(puzzle))) {
+                s.progress.set_task(d.n, d.tasks.len(), d.tasks.len() + 1, true);
+            }
+        });
+    }
+
+    /// Vai para o primeiro puzzle que ainda não teve acerto de primeira
+    pub fn show_redo(mut self) {
+        let first = self.open.peek().as_ref().and_then(|s| s.puzzles.iter().position(|p| s.progress.puzzles.get(&p.id) == Some(&false)));
+        self.puzzle.set(first.unwrap_or(0));
     }
 
     pub fn show_plan(mut self, id: &str) {

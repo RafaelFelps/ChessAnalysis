@@ -1,7 +1,12 @@
-//! Plano de 30 dias: três semanas nos focos que mais custaram partidas, uma de consolidação e dois dias de fechamento.
+//! Plano de 7 dias, com um foco só: o que mais custou partidas.
 use serde::{Deserialize, Serialize};
 
-use super::{digest::Theme, puzzles::Puzzle, report::Report};
+use super::{
+    digest::{Digest, Theme},
+    puzzles::Puzzle,
+    report::{Report, WON},
+};
+use crate::sources::{LossReason, Outcome};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Week {
@@ -26,6 +31,8 @@ struct Focus {
     themes: &'static [Theme],
     drills: [&'static str; 6],
     habit: &'static str,
+    /// O que comparar no fim do plano, e a frase quando melhorou
+    measure: (&'static str, &'static str),
 }
 
 /// De onde sai a importância do foco
@@ -51,6 +58,7 @@ const FOCUSES: [Focus; 8] = [
             "Resolva 20 problemas mistos sem limite de tempo, com meta de 85% de acerto.",
         ],
         habit: "Antes de cada lance, pergunte: o que ele pode capturar agora?",
+        measure: ("Peças e peões entregues por partida", "Você entregou menos material"),
     },
     Focus {
         title: "Enxergar as suas chances",
@@ -65,6 +73,7 @@ const FOCUSES: [Focus; 8] = [
             "Faça 10 minutos de problemas cronometrados e anote os temas que errou.",
         ],
         habit: "A cada lance do adversário, liste xeques, capturas e ameaças a seu favor.",
+        measure: ("Chances perdidas por partida", "Você perdeu menos chances"),
     },
     Focus {
         title: "Proteger o rei",
@@ -79,6 +88,7 @@ const FOCUSES: [Focus; 8] = [
             "Resolva 15 problemas de ataque ao roque para reconhecer o perigo pelo outro lado.",
         ],
         habit: "Antes de mover um peão na frente do rei, procure outro lance útil.",
+        measure: ("Erros com o rei por partida", "Você protegeu melhor o rei"),
     },
     Focus {
         title: "Controlar o relógio",
@@ -93,6 +103,7 @@ const FOCUSES: [Focus; 8] = [
             "Jogue 2 partidas com incremento e termine as duas com tempo sobrando.",
         ],
         habit: "Gaste tempo só quando a posição mudar: troca, ataque ou ameaça direta.",
+        measure: ("Derrotas no tempo", "Você perdeu menos no relógio"),
     },
     Focus {
         title: "Ganhar as partidas ganhas",
@@ -107,6 +118,7 @@ const FOCUSES: [Focus; 8] = [
             "Reveja uma vitória sua e veja onde daria para ganhar de forma mais simples.",
         ],
         habit: "Com vantagem, primeiro elimine a ameaça do adversário, depois avance.",
+        measure: ("Posições ganhas que viraram vitória", "Você converteu mais vantagens"),
     },
     Focus {
         title: "Sair bem da abertura",
@@ -121,6 +133,7 @@ const FOCUSES: [Focus; 8] = [
             "Jogue 3 partidas só com essas aberturas e confira onde saiu da linha.",
         ],
         habit: "Até o lance 10: centro, peças desenvolvidas e rei em segurança.",
+        measure: ("Erros de abertura por partida", "Você errou menos na abertura"),
     },
     Focus {
         title: "Jogar melhor os finais",
@@ -135,6 +148,7 @@ const FOCUSES: [Focus; 8] = [
             "Jogue contra o computador um final de torre com um peão a mais.",
         ],
         habit: "Assim que as damas saírem, coloque o rei em jogo.",
+        measure: ("Erros de final por partida", "Você errou menos nos finais"),
     },
     Focus {
         title: "Escolher melhores planos",
@@ -149,6 +163,7 @@ const FOCUSES: [Focus; 8] = [
             "Jogue uma partida lenta e anote o seu plano a cada 5 lances.",
         ],
         habit: "Sem tática na posição, melhore a sua pior peça.",
+        measure: ("Erros de plano por partida", "Você escolheu planos melhores"),
     },
 ];
 
@@ -194,61 +209,67 @@ fn focuses(r: &Report) -> Vec<(&'static Focus, String)> {
     list.into_iter().map(|(_, f, why)| (f, why)).collect()
 }
 
-pub fn build_plan(report: &Report, puzzles: &[Puzzle]) -> Vec<Week> {
-    let mut main = focuses(report);
-    main.truncate(3);
-    let mut pool: Vec<&Puzzle> = puzzles.iter().collect();
-    let mut n = 0;
-    // o primeiro puzzle do tema, ou o primeiro que sobrar
-    let mut day = |themes: &[Theme], tasks: Vec<String>| {
-        let i = pool.iter().position(|p| themes.contains(&p.theme)).unwrap_or(0);
-        let puzzle = (i < pool.len()).then(|| pool.remove(i).id.clone());
-        n += 1;
-        Day { n, tasks, puzzle }
-    };
-    let mut weeks: Vec<Week> = vec![];
-    for (w, (f, why)) in main.iter().enumerate() {
-        let mut days: Vec<Day> = (f.drills.iter().enumerate())
-            .map(|(i, drill)| {
-                let play = if i % 2 == 1 { "Jogue 1 partida" } else { "Jogue 2 partidas" };
-                day(f.themes, vec![drill.to_string(), format!("{play} pensando só no hábito da semana.")])
-            })
-            .collect();
-        days.push(day(
-            f.themes,
-            vec![
-                "Revisão: refaça os puzzles que errou nesta semana.".into(),
-                "Analise no app a sua pior partida da semana e anote uma lição.".into(),
-            ],
-        ));
-        weeks.push(Week { title: format!("Semana {}: {}", w + 1, f.title), why: why.clone(), habit: f.habit.into(), days });
-    }
-
-    let mut days: Vec<Day> = (0..6)
-        .map(|i| {
-            let f = main[i % 3].0;
-            let drill = f.drills[if i < 3 { 0 } else { 3 }];
-            day(f.themes, vec![format!("{}: {drill}", f.title), "Jogue 2 partidas e analise a pior no app.".into()])
+/// `puzzles`: os que ainda não foram resolvidos
+pub fn build_plan(report: &Report, puzzles: &[&Puzzle]) -> Week {
+    let (focus, why) = focuses(report).swap_remove(0);
+    let mut pool = puzzles.to_vec();
+    let mut days: Vec<Day> = (1..)
+        .zip(focus.drills)
+        .map(|(n, drill)| {
+            // o primeiro puzzle do tema, ou o primeiro que sobrar
+            let i = pool.iter().position(|p| focus.themes.contains(&p.theme)).unwrap_or(0);
+            let puzzle = (i < pool.len()).then(|| pool.remove(i).id.clone());
+            let play = if n % 2 == 0 { "Jogue 1 partida" } else { "Jogue 2 partidas" };
+            Day { n, tasks: vec![drill.into(), format!("{play} pensando só no hábito do plano.")], puzzle }
         })
         .collect();
-    days.push(day(
-        &[],
-        vec!["Revisão: refaça todos os puzzles que ainda não acertou.".into(), "Releia as lições anotadas nas 4 semanas.".into()],
-    ));
-    weeks.push(Week {
-        title: "Semana 4: juntar tudo".into(),
-        why: "Alterna os três focos para fixar os hábitos em partida.".into(),
-        habit: "Use os três hábitos das semanas anteriores em toda partida.".into(),
-        days,
-    });
-    weeks.push(Week {
-        title: "Fechamento: medir a evolução".into(),
-        why: "Compara o seu jogo de agora com o do início do plano.".into(),
-        habit: "Jogue como num torneio: sem pressa e sem distração.".into(),
-        days: vec![
-            day(&[], vec!["Jogue 3 partidas no seu ritmo principal aplicando os três hábitos.".into()]),
-            day(&[], vec!["Rode a análise de perfil de novo e compare as causas de derrota com as de hoje.".into()]),
-        ],
-    });
-    weeks
+    days.push(closing());
+    Week { title: focus.title.into(), why, habit: focus.habit.into(), days }
+}
+
+pub const REDO: &str = "Refaça os puzzles dos seus erros que ainda não acertou.";
+pub const AGAIN: &str = "Analise o perfil de novo: veja o que mudou e receba o próximo plano.";
+
+fn closing() -> Day {
+    Day { n: 7, tasks: vec![REDO.into(), AGAIN.into()], puzzle: None }
+}
+
+/// A primeira semana de um plano de 30 dias, guardado antes de o plano ter 7
+pub(super) fn first_week(mut week: Week) -> Week {
+    if let Some((_, title)) = week.title.split_once(": ") {
+        week.title = title.into();
+    }
+    week.days.truncate(6);
+    week.days.iter_mut().flat_map(|d| &mut d.tasks).for_each(|t| *t = t.replace("hábito da semana", "hábito do plano"));
+    week.days.push(closing());
+    week
+}
+
+/// Como medir o foco de um plano, pelo título: nome da medida, frase quando melhora e valor de uma lista de partidas
+pub(super) fn measure(title: &str, games: &[&Digest]) -> Option<Measured> {
+    let focus = FOCUSES.iter().find(|f| f.title == title)?;
+    let all = games.len() as f64;
+    let count = |test: &dyn Fn(&Digest) -> bool| games.iter().filter(|g| test(g)).count() as f64;
+    let (label, better) = focus.measure;
+    let (value, percent, lower) = match focus.weight {
+        Weight::Themes => {
+            let errors = games.iter().flat_map(|g| &g.errors).filter(|e| e.is_grave() && focus.themes.contains(&e.theme)).count();
+            (errors as f64 / all, false, true)
+        }
+        Weight::Clock => (100.0 * count(&|g| g.reason == Some(LossReason::Time)) / all, true, true),
+        Weight::Convert => {
+            let ahead = count(&|g| g.peak_win >= WON);
+            (100.0 * count(&|g| g.peak_win >= WON && g.outcome == Outcome::Win) / ahead, true, false)
+        }
+    };
+    value.is_finite().then_some(Measured { label, better, value, percent, lower })
+}
+
+pub(super) struct Measured {
+    pub label: &'static str,
+    pub better: &'static str,
+    pub value: f64,
+    pub percent: bool,
+    /// Menor é melhor
+    pub lower: bool,
 }

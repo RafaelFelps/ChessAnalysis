@@ -1,4 +1,4 @@
-//! Puzzles do Lichess: a tela Puzzles, em que o usuário escolhe tema e dificuldade, e as tarefas do plano de 30 dias,
+//! Puzzles do Lichess: a tela Puzzles, em que o usuário escolhe tema e dificuldade, e as tarefas do plano de 7 dias,
 //! que abrem dentro da análise de perfil. As duas só dividem o tabuleiro e a lista do que já foi resolvido.
 use dioxus::prelude::*;
 use shakmaty::{Chess, Move, Position};
