@@ -71,7 +71,7 @@ Abra http://localhost:5173. No app ou no navegador, escolha o site (chess.com ou
 
 ## O que ela faz
 
-- Busca suas partidas pelas APIs públicas do chess.com e do Lichess (filtro por ritmo, carrega partidas mais antigas).
+- Busca suas partidas pelas APIs públicas do chess.com e do Lichess (filtro por ritmo, carrega partidas mais antigas). O botão **Atualizar** busca as partidas novas sem refazer a busca; as mais recentes do chess.com podem demorar para aparecer, porque o site às vezes entrega uma cópia antiga da lista.
 - Mostra a precisão oficial do site ao lado da nossa, quando a partida já foi analisada lá.
 - Analisa cada posição com o **Stockfish 19** rodando no navegador (WebAssembly), com opção de usar o 18 ou o 17.1.
 - Classifica cada lance: Brilhante, Ótimo lance, Melhor, Excelente, Bom, Forçado, Imprecisão, Erro, Chance perdida e Capivarada.

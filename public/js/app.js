@@ -23,6 +23,7 @@ const state = (window.appState = {
   archives: [],
   nextArchive: -1,
   games: [],
+  gamesPlatform: 'chesscom', // site da lista carregada (platform muda ao escolher outro na busca)
   filter: 'all',
   game: null,
   fromProfile: false, // a partida aberta veio da aba Perfil (o botão voltar retorna para lá)
@@ -91,33 +92,39 @@ $('searchForm').addEventListener('submit', async (e) => {
 });
 
 function resetGamesView() {
+  state.gamesPlatform = state.platform;
   state.filter = 'all';
   document.querySelectorAll('#filters .chip').forEach((c) => c.classList.toggle('active', c.dataset.f === 'all'));
   // ritmo clássico só existe no Lichess
   document.querySelector('#filters .chip[data-f="classical"]').hidden = state.platform !== 'lichess';
+  $('refreshStatus').textContent = '';
+  $('delayNote').hidden = state.platform !== 'chesscom';
 }
+
+const archivePath = (url) => url.split('/pub/')[1];
+const standardGames = (games) => games.filter((g) => g.rules === 'chess' && g.pgn);
 
 async function loadPlayer(username) {
   const { archives } = await api(`player/${encodeURIComponent(username)}/games/archives`);
   if (!archives.length) throw new Error('Esse usuário não tem partidas públicas.');
   resetGamesView();
   state.username = username;
-  state.archives = archives.map((u) => u.split('/pub/')[1]);
+  state.archives = archives.map(archivePath);
   state.nextArchive = state.archives.length - 1;
   state.games = [];
+  $('profile').innerHTML = `<div><h2>${escapeHtml(username)}</h2></div>`;
   renderProfile(username);
   await loadMoreGames();
 }
 
 async function loadMoreGames() {
-  if (state.platform === 'lichess') return loadMoreLichessGames();
+  if (state.gamesPlatform === 'lichess') return loadMoreLichessGames();
   $('moreBtn').hidden = true;
   $('gamesStatus').textContent = 'Carregando partidas…';
   const target = state.games.length + MIN_GAMES;
   while (state.games.length < target && state.nextArchive >= 0) {
     const { games } = await api(state.archives[state.nextArchive--]);
-    const std = games.filter((g) => g.rules === 'chess' && g.pgn).sort((a, b) => b.end_time - a.end_time);
-    state.games.push(...std);
+    state.games.push(...standardGames(games).sort((a, b) => b.end_time - a.end_time));
   }
   $('gamesStatus').textContent = state.games.length ? '' : 'Nenhuma partida encontrada.';
   $('moreBtn').hidden = state.nextArchive < 0;
@@ -126,6 +133,67 @@ async function loadMoreGames() {
 $('moreBtn').addEventListener('click', () =>
   loadMoreGames().catch((err) => ($('gamesStatus').textContent = err.message))
 );
+
+// ---------------- atualizar a lista ----------------
+// Acrescenta as partidas novas e mantém o filtro e as antigas já carregadas
+$('refreshBtn').addEventListener('click', async () => {
+  const btn = $('refreshBtn');
+  const { games } = state;
+  btn.disabled = $('moreBtn').disabled = true;
+  btn.textContent = 'Atualizando…';
+  $('refreshStatus').textContent = '';
+  try {
+    const recent = await (state.gamesPlatform === 'lichess' ? recentLichessGames() : recentGames());
+    if (state.games !== games) return; // outro jogador foi buscado enquanto isso
+    const known = new Set(games.map((g) => g.url));
+    const added = recent.filter((g) => !known.has(g.url));
+    state.games = [...added, ...games].sort((a, b) => b.end_time - a.end_time);
+    if (added.length) $('gamesStatus').textContent = '';
+    renderGameList();
+    $('refreshStatus').textContent = !added.length
+      ? 'Nenhuma partida nova.'
+      : added.length === 1 ? '1 partida nova.' : `${added.length} partidas novas.`;
+  } catch (err) {
+    if (state.games === games) $('refreshStatus').textContent = err.message;
+  } finally {
+    btn.disabled = $('moreBtn').disabled = false;
+    btn.textContent = 'Atualizar';
+  }
+});
+
+// chess.com: relê o último mês que já estava na lista e os que surgiram depois dele
+async function recentGames() {
+  const { username, archives: loaded } = state;
+  const { archives } = await api(`player/${encodeURIComponent(username)}/games/archives`);
+  const last = loaded[loaded.length - 1];
+  const newer = archives.map(archivePath).filter((m) => m > last); // terminam em AAAA/MM
+  const months = [last, ...newer];
+  const pages = await Promise.all(months.map((m) => api(m)));
+  if (state.archives === loaded) {
+    // os meses novos entram no fim, então a posição de "carregar mais antigas" continua válida
+    state.archives = [...loaded, ...newer];
+    renderProfile(username);
+  }
+  return pages.flatMap((p) => standardGames(p.games));
+}
+
+// Lichess: lê páginas até encontrar uma partida que já está na lista
+async function recentLichessGames() {
+  const { username, games } = state;
+  const known = new Set(games.map((g) => g.url));
+  const user = await lichessApi(`user/${encodeURIComponent(username)}`).catch(() => null); // só para o rating
+  const recent = [];
+  let until = null;
+  for (;;) {
+    const list = await lichessPage(username, until);
+    const page = list.map(normalizeLichess).filter(Boolean);
+    recent.push(...page);
+    if (list.length < MIN_GAMES || page.some((g) => known.has(g.url))) break;
+    until = list[list.length - 1].createdAt - 1;
+  }
+  if (user && state.games === games) renderLichessProfile(user);
+  return recent;
+}
 
 // ---------------- Lichess ----------------
 async function loadLichessPlayer(username) {
@@ -141,9 +209,8 @@ async function loadLichessPlayer(username) {
   if (!state.games.length) throw new Error('Esse usuário não tem partidas públicas.');
 }
 
-async function loadMoreLichessGames() {
-  $('moreBtn').hidden = true;
-  $('gamesStatus').textContent = 'Carregando partidas…';
+// Uma página de partidas do Lichess, das mais novas para as mais antigas, a partir de `until` (ms)
+function lichessPage(username, until) {
   const params = new URLSearchParams({
     max: MIN_GAMES,
     pgnInJson: 'true',
@@ -153,8 +220,14 @@ async function loadMoreLichessGames() {
     evals: 'false',
     perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence',
   });
-  if (state.lichessUntil) params.set('until', state.lichessUntil);
-  const list = await lichessApi(`games/user/${encodeURIComponent(state.username)}?${params}`, true);
+  if (until) params.set('until', until);
+  return lichessApi(`games/user/${encodeURIComponent(username)}?${params}`, true);
+}
+
+async function loadMoreLichessGames() {
+  $('moreBtn').hidden = true;
+  $('gamesStatus').textContent = 'Carregando partidas…';
+  const list = await lichessPage(state.username, state.lichessUntil);
   if (list.length) state.lichessUntil = list[list.length - 1].createdAt - 1;
   state.games.push(...list.map(normalizeLichess).filter(Boolean));
   state.nextArchive = list.length < MIN_GAMES ? -1 : 0;
@@ -173,7 +246,6 @@ function renderLichessProfile(user) {
 }
 
 async function renderProfile(username) {
-  $('profile').innerHTML = `<div><h2>${escapeHtml(username)}</h2></div>`;
   try {
     const [p, stats] = await Promise.all([api(`player/${username}`), api(`player/${username}/stats`).catch(() => ({}))]);
     const ratings = ['chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_daily']

@@ -92,6 +92,8 @@ select { background: var(--panel-2); border: 1px solid var(--line); border-radiu
 .filters { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
 .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; font-size: 14px; }
 .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.refresh { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.refresh p { margin: 0; flex-basis: 100%; }
 
 .game-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .game {
