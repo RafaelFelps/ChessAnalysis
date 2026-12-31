@@ -17,6 +17,7 @@ use crate::{
     profile::{Cache, Digest, Report, Saved, build_plan, build_puzzles, build_report, digest_game, digest_key},
     sources::{Site, last_games, player_counts},
     store::Shop,
+    training::Rating,
 };
 
 pub const PUZZLES: usize = 30;
@@ -37,6 +38,8 @@ pub struct ProfileState {
     /// O relatório na tela
     pub open: Signal<Option<Saved>>,
     pub report: Signal<Option<Rc<Report>>>,
+    /// O rating do jogador na partida mais nova do relatório
+    pub rating: Signal<Option<Rating>>,
     pub tab: Signal<String>,
     pub puzzle: Signal<usize>,
     task: Signal<Option<Task>>,
@@ -79,6 +82,7 @@ impl ProfileState {
             list: Signal::new(saved_reports()),
             open: Signal::new(None),
             report: Signal::new(None),
+            rating: Signal::new(None),
             tab: Signal::new(String::new()),
             puzzle: Signal::new(0),
             task: Signal::new(None),
@@ -201,11 +205,16 @@ impl ProfileState {
         }
         store(Shop::Reports, &saved.id(), &saved);
         self.list.set(saved_reports());
-        self.show(saved, report);
+        self.show(saved, report, &digests);
         Ok(())
     }
 
-    fn show(mut self, saved: Saved, report: Report) {
+    fn show(mut self, saved: Saved, report: Report, digests: &[Digest]) {
+        let newest = digests.iter().max_by_key(|g| g.raw.end_time);
+        self.rating.set(newest.and_then(|g| {
+            let mine = if g.color == 'w' { &g.raw.white } else { &g.raw.black };
+            Some(Rating { site: saved.site, speed: g.raw.time_class.clone(), value: mine.rating? as u32 })
+        }));
         self.tab.set("losses".into());
         let next = saved.puzzles.iter().position(|p| saved.progress.puzzles.get(&p.id) != Some(&true));
         self.puzzle.set(next.unwrap_or(0));
@@ -220,7 +229,7 @@ impl ProfileState {
         if digests.is_empty() {
             return self.error.set("Os dados dessa análise não estão mais salvos. Rode a análise de novo.".into());
         }
-        self.show(saved, build_report(&digests));
+        self.show(saved, build_report(&digests), &digests);
     }
 
     pub fn close(mut self) {

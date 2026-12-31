@@ -6,6 +6,7 @@ use super::{
     ClassIcon, DEPTHS, Dot, Heading, Headline, PhaseBar, Screen, SettingSelect,
     board::{Arrow, Board, GREEN, RED},
     components::{button::*, card::*, icons::*, progress::Progress, table::*, tabs::*},
+    ink,
     moves::Moves,
     site_name,
     state::{Open, State, Status},
@@ -83,7 +84,7 @@ pub fn Review(open: Open) -> Element {
             }
             Card { class: "gap-3 p-3.5",
                 div { class: "flex flex-wrap items-center gap-2",
-                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| if from_profile() { state.show(Screen::Profile) } else { state.show_games() }, ArrowLeft {} if from_profile() { "Perfil" } else { "Partidas" } }
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| if from_profile() { state.show(Screen::Profile) } else { state.show_games() }, ArrowLeft {} if from_profile() { "Análise de perfil" } else { "Partidas" } }
                     Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Refaz a análise com a profundidade ao lado", onclick: move |_| state.analyse(open),
                         RotateCw {} "Analisar novamente"
                     }
@@ -175,7 +176,7 @@ fn EvalBar(eval: Option<Eval>, pending: bool, flipped: bool) -> Element {
     // o texto fica do lado de quem está melhor, sobre a cor dele
     let place = if ahead == flipped { "top-1" } else { "bottom-1" };
     rsx! {
-        div { class: "relative w-[26px] flex-none overflow-hidden rounded bg-[#403e3a]", role: "img", "aria-label": "Avaliação {text}",
+        div { class: "relative w-[26px] flex-none overflow-hidden rounded border bg-[#403e3a]", role: "img", "aria-label": "Avaliação {text}",
             div { class: if flipped { "absolute inset-x-0 top-0 bg-[#f2f2f2] transition-[height] duration-300" } else { "absolute inset-x-0 bottom-0 bg-[#f2f2f2] transition-[height] duration-300" }, style: "height:{white}%" }
             span { class: "absolute inset-x-0 z-1 text-center text-[10px] font-bold {place}", style: if ahead { "color:#333" } else { "color:#f2f2f2" }, "{text}" }
         }
@@ -197,10 +198,10 @@ fn MoveCard(ply: Ply, eval: Eval, before: Option<Eval>) -> Element {
         div { class: "rounded-lg border-l-4 bg-secondary px-3.5 py-3", style: "border-left-color:{color}",
             div { class: "flex items-center gap-2 font-bold",
                 ClassIcon { cls: j.cls }
-                span { style: "color:{color}", "{ply.label()} — {label}" }
+                span { style: ink(color), "{ply.label()} — {label}" }
                 span { class: "ml-auto rounded-[5px] bg-background px-2 py-px text-[13px] tabular-nums", {format_eval(&eval)} }
             }
-            p { class: "mt-1.5 text-[#d4d2cd]", {describe_move(&ply)} }
+            p { class: "mt-1.5 text-foreground/85", {describe_move(&ply)} }
             if let Some(line) = line { p { class: "mt-1 text-[13px] text-muted-foreground", "{line}" } }
         }
     }
@@ -293,7 +294,7 @@ fn SummaryTab(game: ReadSignal<Game>, raw: RawGame, me: Color, outcome: Outcome,
                 for (i, cls) in Class::ALL.into_iter().enumerate() {
                     TableRow { key: "{i}",
                         TableCell { class: "px-1.5 py-1.5",
-                            span { class: "flex items-center gap-2", ClassIcon { cls } span { style: "color:{cls.look().2}", {cls.look().0} } }
+                            span { class: "flex items-center gap-2", ClassIcon { cls } span { style: ink(cls.look().2), {cls.look().0} } }
                         }
                         for c in Color::ALL { TableCell { key: "{c}", class: "px-1.5 py-1.5 text-center font-bold tabular-nums", "{summary.get(c).counts[i]}" } }
                     }
@@ -336,7 +337,7 @@ fn AccuracyCard(color: Color, mine: bool, name: String, elo: Option<f64>, summar
                     (None, _) => rsx! { "partida curta" },
                     (Some(e), Some(real)) => {
                         let d = e - real;
-                        let tone = if d >= 50.0 { "text-primary" } else if d <= -50.0 { "text-[#ff7769]" } else { "" };
+                        let tone = if d >= 50.0 { "text-primary" } else if d <= -50.0 { "text-bad" } else { "" };
                         rsx! { span { class: "tabular-nums {tone}", if d > 0.0 { "+" } "{d} vs. {real}" } }
                     }
                     _ => rsx! {},
@@ -352,7 +353,7 @@ fn Points(items: Vec<String>, good: bool) -> Element {
         ul { class: "grid gap-1.5",
             for (i, t) in items.into_iter().enumerate() {
                 li { key: "{i}", class: "flex gap-2.5 rounded-lg bg-secondary px-2.5 py-2 text-sm",
-                    if good { Plus { class: "mt-0.5 size-4 flex-none text-primary" } } else { Minus { class: "mt-0.5 size-4 flex-none text-[#ff7769]" } }
+                    if good { Plus { class: "mt-0.5 size-4 flex-none text-primary" } } else { Minus { class: "mt-0.5 size-4 flex-none text-bad" } }
                     span { "{t}" }
                 }
             }

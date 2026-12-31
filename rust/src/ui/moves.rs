@@ -2,7 +2,7 @@
 use dioxus::prelude::*;
 use shakmaty::{Color, Role};
 
-use super::{ClassIcon, Dot, board::piece_src, components::icons::X, state::Open};
+use super::{ClassIcon, Dot, board::piece_src, components::icons::X, ink, state::Open};
 use crate::{
     analysis::{Class, fixed, round},
     game::Ply,
@@ -77,7 +77,7 @@ pub fn Moves(open: Open) -> Element {
                     style: "left:min({x}px,100vw - 260px);top:min({y}px,100vh - 50px)",
                     onmounted: move |e| async move { let _ = e.set_focus(true).await; },
                     onclick: move |_| open.delete_line(id, i),
-                    X { class: "size-3.5 text-[#ee6b5d]" }
+                    X { class: "size-3.5 text-bad" }
                     "Apagar deste lance em diante"
                 }
             }
@@ -101,12 +101,12 @@ pub fn Moves(open: Open) -> Element {
 
 #[component]
 fn Number(text: String) -> Element {
-    rsx! { span { class: "self-center pr-0.5 text-right text-[11px] text-[#6f6c66] tabular-nums", "{text}" } }
+    rsx! { span { class: "self-center pr-0.5 text-right text-[11px] text-muted-foreground tabular-nums", "{text}" } }
 }
 
 #[component]
 fn Skip() -> Element {
-    rsx! { span { class: "self-center px-1.5 py-1 text-[13px] text-[#6f6c66]", "…" } }
+    rsx! { span { class: "self-center px-1.5 py-1 text-[13px] text-muted-foreground", "…" } }
 }
 
 /// Notação com figura: o desenho da peça no lugar da letra (Nf3 vira ♘f3)
@@ -115,8 +115,8 @@ fn figurine(p: &Ply) -> &str {
 }
 
 /// Só os lances que chamam atenção ganham cor no texto
-fn san_color(cls: Class) -> &'static str {
-    if cls.is_error() || matches!(cls, Class::Brilliant | Class::Great) { cls.look().2 } else { "inherit" }
+fn san_color(cls: Class) -> String {
+    if cls.is_error() || matches!(cls, Class::Brilliant | Class::Great) { ink(cls.look().2) } else { String::new() }
 }
 
 const PIECE_SHADOW: [&str; 2] = [
@@ -135,18 +135,18 @@ fn Cell(ply: Ply, longest: f64, at: Signal<At>) -> Element {
     rsx! {
         button {
             r#type: "button",
-            class: if active { "flex min-w-0 cursor-pointer flex-col gap-[3px] rounded-md bg-[#45433e] px-1.5 pt-1 pb-[5px] text-[13px] shadow-[inset_2px_0_0_var(--primary)]" }
+            class: if active { "flex min-w-0 cursor-pointer flex-col gap-[3px] rounded-md bg-raised px-1.5 pt-1 pb-[5px] text-[13px] shadow-[inset_2px_0_0_var(--primary)]" }
                 else { "flex min-w-0 cursor-pointer flex-col gap-[3px] rounded-md px-1.5 pt-1 pb-[5px] text-[13px] transition-colors hover:bg-secondary" },
             title,
             "data-active": active,
             onclick: move |_| at.set(here),
             span { class: "flex min-w-0 items-center gap-[3px] font-semibold",
                 img { class: "size-[17px] flex-none {PIECE_SHADOW[ply.color as usize]}", src: piece_src(ply.color, ply.piece), alt: "" }
-                span { style: "color:{cls.map_or(\"inherit\", san_color)}", {figurine(&ply)} }
+                span { style: cls.map(san_color), {figurine(&ply)} }
                 if let Some(cls) = cls { ClassIcon { cls, size: "size-[13px] text-[7px] ml-px" } }
             }
             span { class: "flex w-full items-center gap-1.5",
-                span { class: "h-[3px] flex-1 overflow-hidden rounded-sm bg-white/5",
+                span { class: "h-[3px] flex-1 overflow-hidden rounded-sm bg-foreground/5",
                     span { class: "block h-full rounded-sm {ply.color.fold_wb(\"bg-[#d8d6d0]\", \"bg-[#85827b]\")}", style: "width:{pct}%" }
                 }
                 span { class: "text-[10.5px] leading-none text-muted-foreground tabular-nums", "{time}" }
@@ -171,15 +171,15 @@ fn VariationRow(open: Open, line: Line) -> Element {
     let mut menu: MoveMenu = use_context();
     let branches = |i: usize| lines.read().from(At::Line(id, i)).next().is_some();
     rsx! {
-        div { class: "relative col-span-full my-1 ml-[18px] flex basis-full flex-wrap items-center gap-0.5 rounded-r-md border-l-2 border-l-[#8b8880] bg-white/5 py-1 pr-7 pl-2 text-[12.5px]",
+        div { class: "relative col-span-full my-1 ml-[18px] flex basis-full flex-wrap items-center gap-0.5 rounded-r-md border-l-2 border-l-muted-foreground bg-foreground/5 py-1 pr-7 pl-2 text-[12.5px]",
             for (i, p) in line.moves.iter().enumerate() {
                 if p.color.is_white() || i == 0 || branches(i - 1) {
-                    span { class: "mr-px ml-1 text-xs text-[#8b8880] tabular-nums", "{p.move_number}{p.color.fold_wb(\".\", \"…\")}" }
+                    span { class: "mr-px ml-1 text-xs text-muted-foreground tabular-nums", "{p.move_number}{p.color.fold_wb(\".\", \"…\")}" }
                 }
                 button {
                     r#type: "button",
-                    class: if at() == At::Line(id, i + 1) { "inline-flex cursor-pointer items-center gap-0.5 rounded bg-[#45433e] px-1 py-0.5 font-semibold shadow-[inset_0_-2px_0_var(--primary)]" }
-                        else { "inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 font-semibold transition-colors hover:bg-white/10" },
+                    class: if at() == At::Line(id, i + 1) { "inline-flex cursor-pointer items-center gap-0.5 rounded bg-raised px-1 py-0.5 font-semibold shadow-[inset_0_-2px_0_var(--primary)]" }
+                        else { "inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 font-semibold transition-colors hover:bg-foreground/10" },
                     title: p.cls().map(|c| c.look().0),
                     "data-active": at() == At::Line(id, i + 1),
                     onclick: move |_| at.set(At::Line(id, i + 1)),
@@ -190,7 +190,7 @@ fn VariationRow(open: Open, line: Line) -> Element {
                     if p.piece != Role::Pawn && !p.san.starts_with("O-O") {
                         img { class: "size-[15px] {PIECE_SHADOW[p.color as usize]}", src: piece_src(p.color, p.piece), alt: "" }
                     }
-                    span { style: "color:{p.cls().map_or(\"inherit\", san_color)}", {figurine(p)} }
+                    span { style: p.cls().map(san_color), {figurine(p)} }
                     if let Some(cls) = p.cls() {
                         ClassIcon { cls, size: "size-3 text-[7px]" }
                     } else if open.lines_task.read().is_some() {
@@ -203,7 +203,7 @@ fn VariationRow(open: Open, line: Line) -> Element {
             Variations { open, origin: At::Line(id, line.moves.len()) }
             button {
                 r#type: "button",
-                class: "absolute top-1.5 right-1 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:text-[#ee6b5d]",
+                class: "absolute top-1.5 right-1 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:text-bad",
                 "aria-label": "Apagar variante",
                 title: "Apagar variante",
                 onclick: move |_| open.delete_line(id, 0),

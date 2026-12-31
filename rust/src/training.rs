@@ -1,5 +1,8 @@
 //! Puzzles da base aberta do Lichess (CC0), sorteados por tema e nível em `ferramentas/puzzles.py`.
+use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::LazyLock};
+
+use crate::sources::Site;
 
 #[derive(Debug, PartialEq)]
 pub struct Item {
@@ -64,20 +67,53 @@ pub fn topic_name(key: &str) -> &'static str {
     TOPICS.iter().find(|t| t.key == key).map_or("", |t| t.name)
 }
 
-/// O próximo do tema e do nível, depois de `current`: primeiro os inéditos, depois os errados e por fim qualquer um
-pub fn next(topic: &str, level: usize, tried: &HashMap<String, bool>, current: Option<&str>) -> Option<&'static Item> {
+/// O rating do jogador num site, para escolher a dificuldade
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rating {
+    pub site: Site,
+    pub speed: String,
+    pub value: u32,
+}
+
+impl Rating {
+    /// Na escala do Lichess, a dos puzzles.
+    // shortcut: aproximação linear para o chess.com, onde o mesmo jogador tem número menor; ajustar se os puzzles saírem fáceis ou difíceis demais
+    pub fn on_lichess(&self) -> u32 {
+        match self.site {
+            Site::Lichess => self.value,
+            Site::ChessCom => self.value + 2300u32.saturating_sub(self.value) / 4,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Range {
+    /// Posição em `LEVELS`
+    Level(usize),
+    /// Os mais próximos deste rating do Lichess
+    Near(u32),
+}
+
+/// O próximo do tema e da dificuldade, depois de `current`: primeiro os inéditos, depois os errados e por fim qualquer um
+pub fn next(topic: &str, range: Range, tried: &HashMap<String, bool>, current: Option<&str>) -> Option<&'static Item> {
     let tags = TOPICS.iter().find(|t| t.key == topic)?.tags;
-    let (_, low, high) = LEVELS[level];
-    let fits = |i: &&Item| (low..high).contains(&i.rating) && (tags.is_empty() || i.tags.iter().any(|t| tags.contains(t)));
+    let in_range = |i: &Item| match range {
+        Range::Level(l) => (LEVELS[l].1..LEVELS[l].2).contains(&i.rating),
+        Range::Near(_) => true,
+    };
+    // de 100 em 100 pontos de distância, para não repetir sempre a mesma ordem
+    let far = |i: &Item| if let Range::Near(r) = range { i.rating.abs_diff(r) / 100 } else { 0 };
+    let fits = |i: &&Item| in_range(i) && (tags.is_empty() || i.tags.iter().any(|t| tags.contains(t)));
     let list: Vec<&Item> = ITEMS.iter().filter(fits).collect();
     let start = list.iter().position(|i| Some(i.id) == current).map_or(0, |i| i + 1);
     let mut order: Vec<&Item> = list[start..].iter().chain(&list[..start]).copied().collect();
-    order.sort_by_key(|i| match tried.get(i.id) {
+    let class = |i: &Item| match tried.get(i.id) {
         _ if Some(i.id) == current => 3,
         None => 0,
         Some(false) => 1,
         Some(true) => 2,
-    });
+    };
+    order.sort_by_key(|i| (class(i), far(i)));
     order.first().copied()
 }
 
@@ -153,12 +189,24 @@ mod tests {
     #[test]
     fn proximo_prefere_os_ineditos_e_nao_repete_o_atual() {
         let mut tried = HashMap::new();
-        let first = next("fork", 0, &tried, None).unwrap();
-        let second = next("fork", 0, &tried, Some(first.id)).unwrap();
+        let first = next("fork", Range::Level(0), &tried, None).unwrap();
+        let second = next("fork", Range::Level(0), &tried, Some(first.id)).unwrap();
         assert_ne!(first, second);
-        while let Some(i) = next("fork", 0, &tried, None).filter(|i| !tried.contains_key(i.id)) {
+        while let Some(i) = next("fork", Range::Level(0), &tried, None).filter(|i| !tried.contains_key(i.id)) {
             tried.insert(i.id.into(), i != second);
         }
-        assert_eq!(next("fork", 0, &tried, Some(first.id)), Some(second));
+        assert_eq!(next("fork", Range::Level(0), &tried, Some(first.id)), Some(second));
+    }
+
+    #[test]
+    fn pelo_rating_vem_os_mais_proximos() {
+        let rating = |site, value| Rating { site, speed: "rapid".into(), value }.on_lichess();
+        assert_eq!((rating(Site::Lichess, 1500), rating(Site::ChessCom, 900), rating(Site::ChessCom, 2500)), (1500, 1250, 2500));
+        let mut tried = HashMap::new();
+        for _ in 0..30 {
+            let i = next("hanging", Range::Near(1250), &tried, None).unwrap();
+            assert!(i.rating.abs_diff(1250) < 100);
+            tried.insert(i.id.into(), true);
+        }
     }
 }

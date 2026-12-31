@@ -39,6 +39,8 @@ pub struct State {
     pub was_open: Signal<bool>,
     pub depth: Signal<u32>,
     pub animation: Signal<u32>,
+    /// 0: escuro; 1: claro
+    pub theme: Signal<u32>,
     /// Quantas análises de partidas guardar; 0 é sem limite
     pub limit: Signal<u32>,
     /// Endereços das partidas com análise guardada
@@ -101,6 +103,7 @@ impl State {
             was_open: Signal::new(false),
             depth: Signal::new(pref("depth").unwrap_or(16)),
             animation: Signal::new(pref("anim").unwrap_or(220)),
+            theme: Signal::new(pref("theme").unwrap_or(0)),
             limit: Signal::new(pref("limit").unwrap_or(1000)),
             analysed: Signal::new(stored_keys(Shop::Analyses).into_iter().collect()),
         }

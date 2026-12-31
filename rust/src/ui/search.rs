@@ -4,12 +4,14 @@ use super::{
     Screen, SiteChoice,
     components::{button::*, input::*},
     state::{State, last_nick, last_site, set_last},
+    training::TrainingState,
 };
 use crate::sources::Account;
 
 #[component]
 pub fn Search() -> Element {
     let State { mut screen, mut account, .. } = use_context();
+    let training = use_context::<TrainingState>();
     let site = use_signal(last_site);
     // O campo só recebe o nick salvo; o que é digitado nunca volta para ele, senão digitar rápido perde letras
     let mut saved = use_signal(String::new);
@@ -34,6 +36,7 @@ pub fn Search() -> Element {
             match Account::find(site, &name).await {
                 Ok(a) => {
                     set_last(site, &name);
+                    training.remember(&a);
                     account.set(Some(a));
                     screen.set(Screen::Games);
                 }
@@ -55,7 +58,7 @@ pub fn Search() -> Element {
                 Input { class: "h-12 bg-card md:text-base", placeholder: "Seu nick no {site().name()}", required: true, value: saved(), oninput: move |e: FormEvent| typed.set(e.value()) }
                 Button { class: "h-12 px-5 text-[15px] font-bold", button_type: "submit", disabled: busy(), if busy() { "Buscando…" } else { "Buscar partidas" } }
             }
-            if !error.read().is_empty() { p { class: "mt-3 text-[#ff7769]", role: "alert", "{error}" } }
+            if !error.read().is_empty() { p { class: "mt-3 text-bad", role: "alert", "{error}" } }
         }
         section { class: "mx-auto mt-10 flex max-w-[620px] items-center justify-center gap-2.5 text-[13px]",
             span { class: "text-muted-foreground", "Versão {env!(\"CARGO_PKG_VERSION\")}" }

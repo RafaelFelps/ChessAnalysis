@@ -86,6 +86,9 @@ pub fn Board(
     #[props(default)] badge: Option<(Square, Class)>,
     #[props(default)] animation: u32,
     #[props(default)] marks: Vec<Arrow>,
+    /// Casa destacada como dica
+    #[props(default)]
+    hint: Option<Square>,
     onmove: Option<EventHandler<Move>>,
     onmark: Option<EventHandler<Option<Arrow>>>,
 ) -> Element {
@@ -126,6 +129,7 @@ pub fn Board(
                         let (x, y) = xy(sq, flipped);
                         let mut class = String::from(if sq.is_light() { "sq light" } else { "sq" });
                         if last.is_some_and(|(a, b)| a == sq || b == sq) { class += " hl" }
+                        if hint == Some(sq) { class += " tip" }
                         if selected() == Some(sq) { class += " sel" }
                         let slide_from = slide.moves.iter().find(|m| m.1 == sq).map(|m| {
                             let (fx, fy) = xy(m.0, flipped);

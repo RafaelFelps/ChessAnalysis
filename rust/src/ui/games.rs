@@ -125,7 +125,7 @@ fn GameRow(game: RawGame, me: String, job: Option<String>, analysed: bool, oncli
     let (mine, opponent) = color.fold_wb((&game.white, &game.black), (&game.black, &game.white));
     let (label, stripe, pill) = match outcome_for(&game, &me) {
         Outcome::Win => ("Vitória", "bg-primary", "bg-primary/20 text-primary"),
-        Outcome::Loss => ("Derrota", "bg-destructive", "bg-destructive/20 text-[#ff6b66]"),
+        Outcome::Loss => ("Derrota", "bg-destructive", "bg-destructive/20 text-bad"),
         Outcome::Draw => ("Empate", "bg-muted-foreground", "bg-muted-foreground/20 text-muted-foreground"),
     };
     let rating = |r: Option<f64>| r.map_or("?".into(), |r| r.to_string());

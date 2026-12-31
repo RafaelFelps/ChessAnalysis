@@ -21,7 +21,7 @@ use crate::{analysis::Class, sources::Site, store::data_dir};
 use components::{button::*, icons::*, select::*};
 use game_tabs::GameTabs;
 use profile_state::ProfileState;
-use state::{State, set_pref};
+use state::{State, pref, set_pref};
 use std::time::Duration;
 use training::TrainingState;
 
@@ -32,18 +32,29 @@ pub const TITLE: &str = "Análise de Partidas";
 pub fn launch() {
     let window = WindowBuilder::new().with_title(TITLE).with_inner_size(LogicalSize::new(1400.0, 900.0));
     let icon = Icon::from_rgba(include_bytes!("../../assets/icon-64.rgba").to_vec(), 64, 64).expect("ícone de 64x64 em RGBA");
-    let style = format!("<style>{}</style>", include_str!("../../assets/app.css"));
+    // o tema vem antes do primeiro desenho, para a janela não piscar na outra cor
+    let light = pref("theme") == Some(1u32);
+    let head = format!(
+        "<style>{}</style><script>document.documentElement.className = '{}'</script>",
+        include_str!("../../assets/app.css"),
+        theme_class(light)
+    );
     LaunchBuilder::desktop()
         .with_cfg(
             Config::new()
                 .with_window(window)
                 .with_icon(icon)
-                .with_background_color((31, 30, 28, 255))
-                .with_custom_head(style)
+                .with_background_color(if light { (241, 239, 234, 255) } else { (31, 30, 28, 255) })
+                .with_custom_head(head)
                 .with_menu(None)
                 .with_data_directory(data_dir().join("janela")),
         )
         .launch(App);
+}
+
+/// A classe da página; o RustUI usa `dark` nas variações dele
+const fn theme_class(light: bool) -> &'static str {
+    if light { "light" } else { "dark" }
 }
 
 fn piece_svg(name: &str) -> Option<&'static [u8]> {
@@ -144,7 +155,7 @@ fn App() -> Element {
     });
     let state = use_context_provider(State::new);
     let report = use_context_provider(ProfileState::new).report;
-    use_context_provider(TrainingState::new);
+    let training = use_context_provider(TrainingState::new);
     let State { screen, .. } = state;
     use_future(move || async move {
         let mut keys = document::eval(KEYS);
@@ -154,21 +165,24 @@ fn App() -> Element {
             }
         }
     });
+    use_effect(move || {
+        document::eval(&format!("document.documentElement.className = '{}'", theme_class((state.theme)() == 1)));
+    });
     // cada tela começa do alto
     use_effect(move || {
-        let _ = (screen(), (state.active)(), report.read().is_some());
+        let _ = (screen(), (state.active)(), report.read().is_some(), training.drill.read().is_some());
         document::eval("window.scrollTo(0, 0)");
     });
     let on_games = matches!(screen(), Screen::Games | Screen::Review);
 
     rsx! {
-        div { class: "dark flex min-h-screen",
-            nav { class: "sticky top-0 flex h-screen w-24 flex-none flex-col gap-1 border-r bg-[#171614] px-1.5 py-3", "aria-label": "Seções",
+        div { class: "flex min-h-screen",
+            nav { class: "sticky top-0 flex h-screen w-24 flex-none flex-col gap-1 border-r bg-nav px-1.5 py-3", "aria-label": "Seções",
                 img { class: "mx-auto mb-3 w-9", src: "/pieces/wN.svg", alt: "" }
                 MenuItem { label: "Início", active: screen() == Screen::Search, onclick: move |_| state.show(Screen::Search), House {} }
                 MenuItem { label: "Partidas", active: on_games, onclick: move |_| if on_games { state.show_games() } else { state.back_to_matches() }, List {} }
-                MenuItem { label: "Puzzles", active: screen() == Screen::Training, onclick: move |_| state.show(Screen::Training), Target {} }
-                MenuItem { label: "Perfil", active: screen() == Screen::Profile, onclick: move |_| state.show(Screen::Profile), User {} }
+                MenuItem { label: "Puzzles", active: screen() == Screen::Training, onclick: move |_| { training.leave(); state.show(Screen::Training) }, Target {} }
+                MenuItem { label: "Análise de perfil", active: screen() == Screen::Profile, onclick: move |_| state.show(Screen::Profile), User {} }
                 div { class: "mt-auto",
                     MenuItem { label: "Configurações", active: screen() == Screen::Settings, onclick: move |_| state.show(Screen::Settings), Sliders {} }
                 }
@@ -181,7 +195,7 @@ fn App() -> Element {
                     Screen::Games => rsx! { games::Games {} },
                     Screen::Review => rsx! { if let Some(open) = state.current() { review::Review { key: "{open.raw.read().url}{open.user}", open } } },
                     Screen::Profile => rsx! {
-                        if let Some(report) = report() { profile::ProfileReport { report: report } } else { profile::Setup {} }
+                        if training.drill.read().is_some() { training::Drill {} } else if let Some(report) = report() { profile::ProfileReport { report: report } } else { profile::Setup {} }
                     },
                     Screen::Training => rsx! { training::Training {} },
                     Screen::Settings => rsx! { settings::Settings {} },
@@ -198,7 +212,7 @@ fn MenuItem(label: &'static str, active: bool, onclick: EventHandler<MouseEvent>
     let tone = if active { "[&_svg]:text-primary" } else { "text-muted-foreground" };
     rsx! {
         Button {
-            class: "h-auto w-full flex-col gap-1 px-0 py-2.5 text-[11px] [&_svg:not([class*='size-'])]:size-[22px] {tone}",
+            class: "h-auto w-full flex-col gap-1 px-0 py-2.5 text-[11px] leading-tight whitespace-normal [&_svg:not([class*='size-'])]:size-[22px] {tone}",
             variant: if active { ButtonVariant::Secondary } else { ButtonVariant::Ghost },
             aria_pressed: active,
             onclick,
@@ -209,6 +223,7 @@ fn MenuItem(label: &'static str, active: bool, onclick: EventHandler<MouseEvent>
 }
 
 const DEPTHS: &[(&str, u32)] = &[("Rápida (12)", 12), ("Normal (16)", 16), ("Profunda (20)", 20)];
+const THEMES: &[(&str, u32)] = &[("Escuro", 0), ("Claro", 1)];
 /// Duração em milissegundos
 const ANIMATIONS: &[(&str, u32)] = &[("Desligada", 0), ("Rápida", 120), ("Normal", 220), ("Lenta", 400), ("Muito lenta", 700)];
 
@@ -245,6 +260,11 @@ fn SettingSelect(label: &'static str, name: &'static str, value: Signal<u32>, op
 fn Dot(color: Color) -> Element {
     let bg = color.fold_wb("bg-white", "bg-[#222]");
     rsx! { span { class: "mr-1.5 inline-block size-2.5 rounded-[2px] border border-[#777] align-middle {bg}" } }
+}
+
+/// A cor viva para textos, escurecida no tema claro para continuar legível
+fn ink(color: &str) -> String {
+    format!("color:color-mix(in srgb, {color} var(--tint), black)")
 }
 
 /// Símbolo da classe do lance

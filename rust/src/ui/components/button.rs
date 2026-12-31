@@ -39,7 +39,7 @@ impl ButtonVariant {
             Self::Outline => {
                 "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-accent"
             }
-            Self::Secondary => "bg-secondary text-secondary-foreground shadow-xs hover:bg-[#48453f]",
+            Self::Secondary => "bg-secondary text-secondary-foreground shadow-xs hover:bg-raised",
             Self::Ghost => "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent",
             Self::Link => "text-primary underline-offset-4 hover:underline",
         }

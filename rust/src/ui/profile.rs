@@ -4,7 +4,7 @@ use shakmaty::{CastlingMode, Move};
 use std::{cmp::Reverse, rc::Rc};
 
 use super::{
-    ConfirmButton, Heading, Headline, PhaseBar, Screen, SiteChoice,
+    ConfirmButton, Heading, Headline, PhaseBar, SiteChoice,
     board::{Arrow, Board, GREEN, RED, toggle_mark},
     components::{button::*, card::*, checkbox::Checkbox, collapsible::*, icons::*, input::*, progress::Progress, table::*, tabs::*},
     date, plural,
@@ -68,7 +68,7 @@ pub fn Setup() -> Element {
                 Input { class: "h-12 bg-card md:text-base", placeholder: "Seu nick no {site().name()}", required: true, value: saved(), disabled: job.read().is_some(), oninput: move |e: FormEvent| typed.set(e.value()) }
                 Button { class: "h-12 px-5 text-[15px] font-bold", button_type: "submit", disabled: busy() || job.read().is_some(), if busy() { "Buscando…" } else { "Continuar" } }
             }
-            if !error.read().is_empty() { p { class: "mb-4 text-[#ff7769]", role: "alert", "{error}" } }
+            if !error.read().is_empty() { p { class: "mb-4 text-bad", role: "alert", "{error}" } }
             if let Some(job) = job() {
                 Card { class: "gap-2 p-4",
                     div { class: "flex items-center justify-between gap-3",
@@ -476,7 +476,7 @@ fn Plan() -> Element {
 fn WeekCard(week: Week, open: bool) -> Element {
     let profile = use_context::<ProfileState>();
     let ProfileState { mut tab, mut puzzle, .. } = profile;
-    let (training, state) = (use_context::<TrainingState>(), use_context::<State>());
+    let training = use_context::<TrainingState>();
     let current = profile.open.read();
     let Some(saved) = current.as_ref() else { return rsx! {} };
     rsx! {
@@ -511,6 +511,7 @@ fn WeekCard(week: Week, open: bool) -> Element {
                                                         strict: x.strict,
                                                         solved: saved.progress.drills.get(&n).copied().unwrap_or(0),
                                                         count: x.count,
+                                                    rating: (profile.rating)(),
                                                     });
                                                     rsx! {
                                                         Checkbox { class: "border-muted-foreground", checked: ready, aria_label: "{t}", on_change: move |on| profile.update(|s| s.progress.set_task(n, i, count, on)) }
@@ -520,7 +521,7 @@ fn WeekCard(week: Week, open: bool) -> Element {
                                                                 let solved = goal.solved;
                                                                 let count = goal.count;
                                                                 rsx! {
-                                                            Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| { training.start(goal.clone()); state.show(Screen::Training) },
+                                                            Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| { training.start(goal.clone()) },
                                                                 "Resolver puzzles" if solved > 0 { " ({solved} de {count})" }
                                                             }
     }
@@ -568,6 +569,7 @@ fn PuzzleBoard(index: Signal<usize>) -> Element {
     // só a primeira tentativa vale: quem errou antes de acertar fica marcado para revisar
     let mut failed = use_signal(|| false);
     let mut marks = use_signal(Vec::<Arrow>::new);
+    let mut hint = use_signal(|| false);
     let open = profile.open.read();
     let Some(saved) = open.as_ref() else { return rsx! {} };
     let list = &saved.puzzles;
@@ -592,6 +594,7 @@ fn PuzzleBoard(index: Signal<usize>) -> Element {
         let (pos, accepted, mut mark) = (pos.clone(), p.accepted.clone(), mark.clone());
         move |m: Move| {
             marks.write().clear();
+            hint.set(false);
             let ply = Ply::new(&pos, m, 0);
             // qualquer mate também resolve
             let right = accepted.contains(&m.to_uci(CastlingMode::Standard).to_string()) || ply.san.ends_with('#');
@@ -630,6 +633,7 @@ fn PuzzleBoard(index: Signal<usize>) -> Element {
                     arrows: Vec::from_iter(arrow),
                     animation: (state.animation)(),
                     marks: marks(),
+                    hint: p.accepted.first().filter(|_| hint()).and_then(|u| Arrow::from_uci(u, GREEN)).map(|a| a.from),
                     onmark: move |m| toggle_mark(&mut marks.write(), m),
                     onmove: (!solved).then(|| EventHandler::new(onmove)),
                 }
@@ -649,7 +653,8 @@ fn PuzzleBoard(index: Signal<usize>) -> Element {
                         Button { variant: ButtonVariant::Outline, onclick: move |_| { attempt.set(Attempt::Playing); failed.set(false) }, "Refazer" }
                         Button { variant: ButtonVariant::Outline, onclick: move |_| profile.open_game(state, &url, at), "Ver na partida" }
                     } else {
-                        Button { variant: ButtonVariant::Outline, onclick: move |_| { mark(false); attempt.set(Attempt::Shown) }, "Mostrar solução" }
+                        Button { variant: ButtonVariant::Outline, disabled: hint(), title: "Destaca a peça certa. O puzzle deixa de contar como acerto de primeira.", onclick: { let mut mark = mark.clone(); move |_| { hint.set(true); mark(false) } }, "Dica" }
+                        Button { variant: ButtonVariant::Outline, onclick: move |_| { mark(false); hint.set(false); attempt.set(Attempt::Shown) }, "Mostrar solução" }
                     }
                 }
             }
@@ -661,7 +666,7 @@ fn PuzzleBoard(index: Signal<usize>) -> Element {
 fn PuzzleButton(n: usize, result: Option<bool>, active: bool, onclick: EventHandler<MouseEvent>) -> Element {
     let (tone, title) = match result {
         Some(true) => ("bg-[#5d8a33] text-white hover:bg-[#5d8a33]/80", "Resolvido"),
-        Some(false) => ("bg-[#7a2f2c] text-white hover:bg-[#7a2f2c]/80", "Errou ou viu a solução"),
+        Some(false) => ("bg-[#7a2f2c] text-white hover:bg-[#7a2f2c]/80", "Errou, pediu dica ou viu a solução"),
         None => ("", "Ainda não tentou"),
     };
     let border = if active { "border-foreground" } else { "border-transparent" };

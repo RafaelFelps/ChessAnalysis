@@ -26,7 +26,7 @@ pub fn GameTabs() -> Element {
         return rsx! {};
     }
     rsx! {
-        nav { class: "border-b bg-[#171614]", "aria-label": "Partidas abertas",
+        nav { class: "border-b bg-nav", "aria-label": "Partidas abertas",
             div { class: "mx-auto flex max-w-[1240px] gap-1 px-4 pt-1.5",
                 for (i, tab) in tabs.iter().copied().enumerate() {
                     {
@@ -42,7 +42,7 @@ pub fn GameTabs() -> Element {
                             div {
                                 key: "{tab.raw.read().url}",
                                 class: "group relative -mb-px flex min-w-0 max-w-[260px] flex-1 items-center rounded-t-lg border border-b-0 text-[13px] transition-colors",
-                                class: if on { "border-border bg-background" } else { "border-transparent bg-white/5 hover:bg-white/10" },
+                                class: if on { "border-border bg-background" } else { "border-transparent bg-foreground/5 hover:bg-foreground/10" },
                                 Button {
                                     class: "h-9 min-w-0 flex-1 justify-start rounded-none pr-1 pl-3 text-[13px] hover:bg-transparent active:scale-100 dark:hover:bg-transparent",
                                     variant: ButtonVariant::Ghost,
