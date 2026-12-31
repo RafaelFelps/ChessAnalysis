@@ -1,4 +1,4 @@
-//! Aba Perfil: escolha das partidas e as cinco abas do relatório.
+//! Aba Perfil: escolha das partidas e as abas do relatório.
 use dioxus::prelude::*;
 use shakmaty::{CastlingMode, Move};
 use std::{cmp::Reverse, rc::Rc};
@@ -7,7 +7,9 @@ use super::{
     ConfirmButton, Heading, Headline, PhaseBar, SiteChoice,
     board::{Arrow, Board, GREEN, RED, toggle_mark},
     components::{button::*, card::*, checkbox::Checkbox, collapsible::*, icons::*, input::*, progress::Progress, table::*, tabs::*},
-    date, plural,
+    date,
+    overview::OverviewTab,
+    plural,
     profile_state::{Choice, PUZZLES, Player, ProfileState},
     state::{State, last_nick},
     time_class,
@@ -16,13 +18,12 @@ use super::{
 use crate::{
     analysis::fixed,
     game::{Ply, from_fen},
-    profile::{Example, GameError, Opening, Puzzle, Report, Week},
+    profile::{Example, GameError, Opening, PHASES, Puzzle, Report, Week},
     training::drill,
 };
 
-const MUTED: &str = "text-[13px] text-muted-foreground";
+pub const MUTED: &str = "text-[13px] text-muted-foreground";
 const DELETE: &str = "Apaga o relatório, o plano de 30 dias e o progresso dos puzzles";
-const PHASES: [&str; 3] = ["Abertura", "Meio-jogo", "Final"];
 const ROW: &str = "w-full cursor-pointer rounded-lg bg-secondary px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent";
 
 fn classes(list: &[String]) -> String {
@@ -163,7 +164,8 @@ fn thousands(n: u64) -> String {
 
 // ---------- relatório ----------
 
-const TABS: [(&str, &str); 5] = [
+const TABS: [(&str, &str); 6] = [
+    ("overview", "Visão geral"),
     ("losses", "Derrotas"),
     ("errors", "Erros repetidos"),
     ("style", "Estilo de jogo"),
@@ -193,7 +195,7 @@ pub fn ProfileReport(report: Rc<Report>) -> Element {
                 Stat { value: r.wins.to_string(), if r.wins == 1 { "vitória" } else { "vitórias" } }
                 Stat { value: r.losses.to_string(), if r.losses == 1 { "derrota" } else { "derrotas" } }
                 Stat { value: r.draws.to_string(), if r.draws == 1 { "empate" } else { "empates" } }
-                Stat { value: r.accuracy.map_or("—".into(), |a| fixed(a, 1)), "precisão média" }
+                Stat { value: r.accuracy.map_or("—".into(), |a| fixed(a, 1).replace('.', ",")), "precisão média" }
             }
             Tabs { active: profile.tab,
                 TabsList { class: "mb-1.5 w-full border-b group-data-[orientation=Horizontal]/tabs:h-10", variant: TabsVariant::Line,
@@ -201,6 +203,7 @@ pub fn ProfileReport(report: Rc<Report>) -> Element {
                         TabsTrigger { key: "{value}", value, class: "after:bottom-[-1px]! after:h-[3px]! after:bg-primary", "{label}" }
                     }
                 }
+                TabsContent { value: "overview", OverviewTab { report: report.clone() } }
                 TabsContent { value: "losses", Losses { report: report.clone() } }
                 TabsContent { value: "errors", Errors { report: report.clone() } }
                 TabsContent { value: "style", StyleTab { report: report.clone() } }
@@ -240,7 +243,7 @@ fn BarRow(label: Element, n: usize, max: usize, note: String, children: Element)
     }
 }
 
-fn move_label(number: u32, color: char, san: &str) -> String {
+pub fn move_label(number: u32, color: char, san: &str) -> String {
     format!("{number}{} {san}", if color == 'w' { "." } else { "..." })
 }
 

@@ -130,6 +130,8 @@ description: "Tarefas do port para Rust"
 - [X] T057 Separar os puzzles do plano da tela Puzzles: cada um guarda o seu puzzle, e os do plano abrem na análise de perfil, com a dificuldade do rating
 - [X] T058 Tela Puzzles com seleção antes de começar, dificuldade pelo rating, dica e lista de lances (`rust/src/ui/training.rs`)
 - [X] T059 Tema claro e escuro (`rust/tailwind.css`, Configurações) e "Análise de perfil" no menu
+- [X] T060 Profundidades 12, 16 e 20 na análise de perfil e aba de partida que fecha com o botão do meio
+- [X] T061 Visão geral do perfil, aprovada na prévia: nota de 0 a 100 com níveis, de onde ela vem, rating, precisão, lance mais caro e por onde começar (`rust/src/profile/score.rs`, `rust/src/ui/overview.rs`)
 
 ## Phase 8: User Story 5 - Instalar, atualizar e trazer os dados (P3)
 

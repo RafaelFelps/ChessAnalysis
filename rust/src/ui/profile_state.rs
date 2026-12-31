@@ -14,7 +14,7 @@ use super::{
 use crate::{
     engine::{parallel, search},
     jobs::Turn,
-    profile::{Cache, Digest, Report, Saved, build_plan, build_puzzles, build_report, digest_game, digest_key},
+    profile::{Cache, Digest, Overview, Report, Saved, build_overview, build_plan, build_puzzles, build_report, digest_game, digest_key},
     sources::{Site, last_games, player_counts},
     store::Shop,
     training::Rating,
@@ -38,6 +38,7 @@ pub struct ProfileState {
     /// O relatório na tela
     pub open: Signal<Option<Saved>>,
     pub report: Signal<Option<Rc<Report>>>,
+    pub overview: Signal<Option<Rc<Overview>>>,
     /// O rating do jogador na partida mais nova do relatório
     pub rating: Signal<Option<Rating>>,
     pub tab: Signal<String>,
@@ -82,6 +83,7 @@ impl ProfileState {
             list: Signal::new(saved_reports()),
             open: Signal::new(None),
             report: Signal::new(None),
+            overview: Signal::new(None),
             rating: Signal::new(None),
             tab: Signal::new(String::new()),
             puzzle: Signal::new(0),
@@ -215,9 +217,10 @@ impl ProfileState {
             let mine = if g.color == 'w' { &g.raw.white } else { &g.raw.black };
             Some(Rating { site: saved.site, speed: g.raw.time_class.clone(), value: mine.rating? as u32 })
         }));
-        self.tab.set("losses".into());
+        self.tab.set("overview".into());
         let next = saved.puzzles.iter().position(|p| saved.progress.puzzles.get(&p.id) != Some(&true));
         self.puzzle.set(next.unwrap_or(0));
+        self.overview.set(Some(Rc::new(build_overview(digests, &report))));
         self.report.set(Some(Rc::new(report)));
         self.open.set(Some(saved));
     }

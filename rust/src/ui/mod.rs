@@ -4,6 +4,7 @@ mod components;
 mod game_tabs;
 mod games;
 mod moves;
+mod overview;
 mod profile;
 mod profile_state;
 mod review;

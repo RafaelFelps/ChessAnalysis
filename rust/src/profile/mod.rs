@@ -8,6 +8,7 @@ mod digest;
 mod plan;
 mod puzzles;
 mod report;
+mod score;
 mod style;
 
 pub use digest::{Cache, Digest, GameError, Theme, digest_game, digest_key};
@@ -16,6 +17,7 @@ pub use plan::drills;
 pub use plan::{Day, Week, build_plan};
 pub use puzzles::{Puzzle, build_puzzles};
 pub use report::{Example, Opening, Report, build_report};
+pub use score::{Level, Overview, PHASES, RatingPoint, Skill, build_overview};
 
 /// O que fica guardado de uma análise de perfil. O relatório é refeito a partir dos resumos das partidas.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

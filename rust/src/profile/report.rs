@@ -71,7 +71,7 @@ pub struct Example {
 }
 
 impl Example {
-    fn new(g: &Digest, error: Option<&GameError>) -> Self {
+    pub(super) fn new(g: &Digest, error: Option<&GameError>) -> Self {
         Self {
             url: g.raw.url.clone(),
             opponent: g.opponent.clone(),
