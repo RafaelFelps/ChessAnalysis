@@ -1,6 +1,6 @@
 [package]
 name = "analise-de-partidas"
-version = "2.0.0-alpha.1"
+version = "2.0.0-alpha.2"
 edition = "2024"
 license = "GPL-3.0-or-later" # exigida pela shakmaty
 publish = false
