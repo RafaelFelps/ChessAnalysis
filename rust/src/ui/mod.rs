@@ -33,6 +33,7 @@ pub fn launch() {
             Config::new()
                 .with_window(window)
                 .with_icon(icon)
+                .with_background_color((31, 30, 28, 255))
                 .with_custom_head(style)
                 .with_menu(None)
                 .with_data_directory(data_dir().join("janela")),
@@ -54,13 +55,18 @@ enum Screen {
     Profile,
 }
 
-/// Teclas da tela da partida. Campos de texto e menus abertos continuam com as deles.
+/// Teclado e mouse da tela da partida. Campos de texto e menus abertos continuam com as deles.
 const KEYS: &str = "document.addEventListener('keydown', (e) => {
   if (!document.getElementById('review') || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input')
     || document.querySelector('[data-name=SelectContent][data-state=open]')) return;
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape', 'x', 'X', 'f', 'F'].includes(e.key)) return;
   e.preventDefault();
   dioxus.send(e.key);
+});
+// a linha do gráfico segue o mouse direto na página, sem esperar o Rust
+document.addEventListener('mousemove', (e) => {
+  const graph = e.target.closest?.('#graph');
+  graph?.style.setProperty('--mouse', `${e.clientX - graph.getBoundingClientRect().left}px`);
 });
 await new Promise(() => {});";
 
@@ -69,7 +75,11 @@ fn App() -> Element {
     use_asset_handler("pieces", |req, responder| {
         let svg = req.uri().path().rsplit('/').next().and_then(piece_svg);
         responder.respond(match svg {
-            Some(b) => Response::builder().header("Content-Type", "image/svg+xml").body(b.to_vec()).unwrap(),
+            Some(b) => Response::builder()
+                .header("Content-Type", "image/svg+xml")
+                .header("Cache-Control", "max-age=31536000")
+                .body(b.to_vec())
+                .unwrap(),
             None => Response::builder().status(404).body(vec![]).unwrap(),
         });
     });

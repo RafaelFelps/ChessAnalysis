@@ -95,7 +95,7 @@ pub fn Board(
                             let (fx, fy) = xy(m.0, flipped);
                             let offset = |a: u32, b: u32| (i64::from(a) - i64::from(b)) * 100;
                             let name = if slide.odd { "slide-a" } else { "slide-b" };
-                            format!("--dx:{}%;--dy:{}%;animation:{name} {animation}ms cubic-bezier(.25,.8,.35,1)", offset(fx, x), offset(fy, y))
+                            format!("--dx:{}%;--dy:{}%;animation:{name} {animation}ms cubic-bezier(.35,0,.25,1)", offset(fx, x), offset(fy, y))
                         });
                         if slide_from.is_some() { class += " moving" }
                         rsx! {
@@ -116,7 +116,7 @@ pub fn Board(
                                 if x == 0 { span { class: "coord rank", {sq.rank().char().to_string()} } }
                                 if y == 7 { span { class: "coord file", {sq.file().char().to_string()} } }
                                 if let Some(p) = piece {
-                                    img { src: piece_src(p.color, p.role), alt: "", draggable: false, style: slide_from }
+                                    img { src: piece_src(p.color, p.role), alt: "", decoding: "sync", draggable: false, style: slide_from }
                                 }
                                 if target.is_some() { span { class: if piece.is_some() { "hint capture" } else { "hint" } } }
                             }

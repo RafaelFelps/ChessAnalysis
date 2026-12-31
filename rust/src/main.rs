@@ -1,5 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod splash;
+
 use analise_de_partidas::{store::data_dir, ui};
 use std::fs;
 
@@ -20,6 +23,8 @@ fn main() {
     if !windows::has_webview() {
         return;
     }
+    #[cfg(windows)]
+    splash::show();
     ui::launch();
 }
 

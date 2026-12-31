@@ -403,6 +403,7 @@ fn EvalGraph(game: ReadSignal<Game>, at: Signal<At>) -> Element {
     rsx! {
         div {
             class: "relative mb-4 h-[90px] cursor-pointer overflow-hidden rounded-md bg-[#403e3a]",
+            id: "graph",
             "aria-label": "Gráfico da avaliação: clique para ir ao lance",
             onmousemove: move |e| {
                 let k = Some(under(&e));
@@ -428,11 +429,11 @@ fn EvalGraph(game: ReadSignal<Game>, at: Signal<At>) -> Element {
             }
             if let At::Game(k) = at() { span { class: "pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[#8a8781]", style: "left:{x(k)}%" } }
             if let Some((k, text)) = pointed {
-                span { class: "pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-primary", style: "left:{x(k)}%" }
+                span { class: "pointer-events-none absolute inset-y-0 -left-px w-0.5 bg-primary will-change-transform", style: "transform:translateX(var(--mouse))" }
                 span {
                     class: "pointer-events-none absolute top-1 rounded bg-background/90 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums",
                     // do lado com mais espaço
-                    style: if x(k) < 50.0 { "left:calc({x(k)}% + 6px);right:auto" } else { "left:auto;right:calc({100.0 - x(k)}% + 6px)" },
+                    style: if x(k) < 50.0 { "left:calc(var(--mouse) + 8px);right:auto" } else { "left:auto;right:calc(100% - var(--mouse) + 8px)" },
                     "{text}"
                 }
             }

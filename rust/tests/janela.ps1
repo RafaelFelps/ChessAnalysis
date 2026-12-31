@@ -29,6 +29,12 @@ function Photo($name) {
 
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process $App -PassThru
+while ([Win.Api]::FindWindow('Static', [NullString]::Value) -eq [IntPtr]::Zero) {
+  if ($clock.Elapsed.TotalSeconds -gt 30) { throw 'O aviso de abertura não apareceu' }
+  Start-Sleep -Milliseconds 20
+}
+"Aviso de abertura em $($clock.Elapsed.TotalSeconds) s"
+Start-Sleep -Milliseconds 600; Photo '0-aviso'
 do {
   if ($clock.Elapsed.TotalSeconds -gt 60) { throw 'A janela não abriu em 60 segundos' }
   Start-Sleep -Milliseconds 100
@@ -37,6 +43,8 @@ do {
 "Janela aberta em $($clock.Elapsed.TotalSeconds) s"
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 "Tela: $($b.Width)x$($b.Height)"
+Start-Sleep -Milliseconds 300
+if ([Win.Api]::FindWindow('Static', [NullString]::Value) -ne [IntPtr]::Zero) { throw 'O aviso de abertura não sumiu' }
 [void][Win.Api]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1024, 720, 0x40) # sempre na frente: o console do servidor cobria a janela
 [void][Win.Api]::SetForegroundWindow($h)
 Start-Sleep 5; Photo '1-busca'
@@ -50,6 +58,7 @@ Click 720 184; Start-Sleep 1; Click 500 529; Start-Sleep 3; Photo '3-tres-abas'
 Start-Sleep 15; Photo '4-tres-abas-15s'
 Start-Sleep 25; Photo '5-tres-abas-40s'
 [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}{RIGHT}{RIGHT}'); Start-Sleep 1; Photo '6-lances'
+[void][Win.Api]::SetCursorPos(780, 640); Start-Sleep 1; [void][Win.Api]::SetCursorPos(790, 640); Start-Sleep 1; Photo '7-grafico'
 
 $second = Start-Process $App -PassThru
 if (-not $second.WaitForExit(10000)) { throw 'A segunda janela deveria fechar sozinha' }

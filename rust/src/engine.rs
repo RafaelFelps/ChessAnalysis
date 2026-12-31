@@ -115,7 +115,8 @@ impl Engine {
         let mut cmd = Command::new(path);
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
         #[cfg(windows)]
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: sem janela de terminal
+        // CREATE_NO_WINDOW: sem janela de terminal. BELOW_NORMAL_PRIORITY_CLASS: a tela vem antes, senão as animações travam
+        cmd.creation_flags(0x0800_0000 | 0x4000);
         let mut child = cmd.spawn()?;
         let stdin = child.stdin.take().expect("stdin em pipe");
         let out = BufReader::new(child.stdout.take().expect("stdout em pipe")).lines();
