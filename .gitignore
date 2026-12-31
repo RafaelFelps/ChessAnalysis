@@ -1,8 +1,7 @@
 node_modules/
+target/
 .claude/*
 !.claude/skills/
 .DS_Store
 Thumbs.db
 *.log
-dist/
-rust/target/

@@ -1,93 +1,147 @@
-# Gera os executáveis do Windows e do Linux e publica numa Release do GitHub quando a versão do package.json muda na main.
-# O botão "Verificar atualizações" do app busca o instalador da Release mais recente.
+# Testa, gera os pacotes do Windows e do Linux e, na main, publica a Release quando a versão do rust/Cargo.toml é nova.
+# Em outra branch ("Run workflow"), os pacotes ficam só nos artefatos da execução.
 name: Release
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
+  test:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
   version:
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
-      exists: ${{ steps.version.outputs.exists }}
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
     steps:
       - uses: actions/checkout@v4
-
       - name: Confere se a versão já foi publicada
         id: version
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-          if gh release view "v$VERSION" > /dev/null 2>&1; then
-            echo "A Release v$VERSION já existe; nada a fazer."
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          BUILD=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then BUILD=false
+          elif [ "$GITHUB_REF" = refs/heads/main ] && gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "A Release v$VERSION já existe; nada a publicar."
+            BUILD=false
           fi
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
-  build:
+  windows:
     needs: version
-    if: needs.version.outputs.exists == 'false'
-    strategy:
-      matrix:
-        include:
-          - os: windows-latest
-            platform: win
-          - os: ubuntu-latest
-            platform: linux
-    runs-on: ${{ matrix.os }}
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      RUSTFLAGS: -C target-feature=+crt-static # dispensa instalar o Visual C++
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: Swatinem/rust-cache@v2
         with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - name: Gera os executáveis
-        run: npx electron-builder --${{ matrix.platform }} --publish never
-
+          workspaces: rust
+          cache-on-failure: true
+      - name: Baixa o Stockfish 19 oficial e confere o arquivo
+        env:
+          SHA256: 3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7
+        run: |
+          mkdir "$RUNNER_TEMP/sf" && cd "$RUNNER_TEMP/sf"
+          gh release download sf_19 --repo official-stockfish/Stockfish --pattern stockfish-windows-x86-64-universal.zip --output sf.zip
+          echo "$SHA256  sf.zip" | sha256sum --check
+          7z x sf.zip > /dev/null
+          echo "STOCKFISH_BIN=$(cygpath -w "$(find "$PWD" -name '*.exe')")" >> "$GITHUB_ENV"
+      - run: cargo build --locked --release --features portatil
+      - name: Gera o portátil e o instalador
+        run: |
+          mkdir saida
+          cp target/release/analise-de-partidas.exe "saida/AnaliseDePartidas-Portatil-$VERSION.exe"
+          NSIS="/c/Program Files (x86)/NSIS/makensis.exe"
+          [ -f "$NSIS" ] || choco install nsis -y --no-progress
+          MSYS2_ARG_CONV_EXCL='*' "$NSIS" -V2 -DVERSION=$VERSION "-DAPP=$(cygpath -w "$PWD/target/release/analise-de-partidas.exe")" \
+            "-DOUT=$(cygpath -w "$PWD/saida/AnaliseDePartidas-Setup-$VERSION.exe")" "$(cygpath -w "$PWD/pacotes/windows.nsi")"
+          ls -l saida
+      - name: Confere a atualização a partir da 1.7.0, como o botão dela faz
+        shell: pwsh
+        run: pacotes/confere-instalador.ps1 "saida/AnaliseDePartidas-Setup-$env:VERSION.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.platform }}
-          path: |
-            dist/*.exe
-            dist/*.AppImage
-            dist/*.deb
+          name: windows
+          path: rust/saida
           if-no-files-found: error
           compression-level: 0
-          retention-days: 1
+          retention-days: 14
 
-  # Só publica com os dois sistemas prontos, para a Release nunca sair incompleta
+  linux:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: ubuntu-22.04 # a mais antiga com o WebKitGTK 4.1, para o AppImage abrir em mais distribuições
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Baixa o Stockfish 19 oficial e confere o arquivo
+        env:
+          SHA256: 9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f
+        run: |
+          mkdir "$RUNNER_TEMP/sf" && cd "$RUNNER_TEMP/sf"
+          gh release download sf_19 --repo official-stockfish/Stockfish --pattern stockfish-linux-x86-64-universal.tar.gz --output sf.tar.gz
+          echo "$SHA256  sf.tar.gz" | sha256sum --check
+          tar xzf sf.tar.gz
+          echo "STOCKFISH_BIN=$PWD/stockfish/stockfish-linux-x86-64-universal" >> "$GITHUB_ENV"
+      - run: cargo build --locked --release --features portatil
+        working-directory: rust
+      - run: rust/pacotes/linux.sh rust/target/release/analise-de-partidas "$VERSION" saida
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: saida
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  # Só publica com os testes passando e os dois sistemas prontos, para a Release nunca sair incompleta
   publish:
-    needs: [version, build]
+    needs: [version, test, windows, linux]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: dist
+          path: saida
           merge-multiple: true
-
       - name: Publica a Release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.version.outputs.tag }}
-        run: |
-          gh release create "$TAG" dist/* \
-            --target "$GITHUB_SHA" \
-            --title "Análise de Partidas $TAG" \
-            --generate-notes
+          TAG: v${{ needs.version.outputs.version }}
+        run: gh release create "$TAG" saida/* --target "$GITHUB_SHA" --title "Análise de Partidas $TAG" --generate-notes

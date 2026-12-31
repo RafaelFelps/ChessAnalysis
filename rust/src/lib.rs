@@ -11,3 +11,4 @@ pub mod sources;
 pub mod store;
 pub mod training;
 pub mod ui;
+pub mod update;

@@ -141,8 +141,8 @@ description: "Tarefas do port para Rust"
 
 **Independent Test**: instalar sobre a versão atual com uma cópia dos dados
 
-- [ ] T043 [US5] Configurar NSIS, .deb e AppImage em `rust/Dioxus.toml`, com os parâmetros de `contracts/externos.md`
-- [ ] T044 [US5] Implementar Verificar atualizações em `rust/src/update.rs` e na tela de busca
+- [X] T043 [US5] Configurar NSIS, .deb e AppImage em `rust/pacotes/`, com os parâmetros de `contracts/externos.md`
+- [X] T044 [US5] Implementar Verificar atualizações em `rust/src/update.rs` e na tela Início
 - [ ] T045 [US5] Importar `dados.json` numa transação, com teste de falha no meio, em `rust/src/store.rs`
 - [ ] T046 [US5] Preparar, em branch própria a partir da `main`, a gravação de `dados.json` na versão atual (`electron/main.js` e `public/js/profile-data.js`)
 - [ ] T047 [US5] Testar a troca completa no Windows com cópia dos dados do Rafael
@@ -154,8 +154,8 @@ description: "Tarefas do port para Rust"
 ## Phase 9: Polish
 
 - [ ] T048 Conferir SC-001 a SC-006 e o roteiro inteiro de `quickstart.md`
-- [ ] T049 [P] Atualizar `README.md` para a versão em Rust
-- [ ] T050 Adaptar `.github/workflows/release.yml` à versão 2.0.0 e remover `electron/`, `public/js/`, `server.js`, `iniciar.bat` e `package.json`, no pull request da troca
+- [X] T049 [P] Atualizar `README.md` para a versão em Rust
+- [X] T050 Adaptar `.github/workflows/release.yml` à versão 2.0.0 e remover `electron/`, `public/js/`, `server.js`, `iniciar.bat` e `package.json`, na troca (pedida pelo Rafael em 31/12/2026, sem a importação de T045 e T046)
 
 ---
 

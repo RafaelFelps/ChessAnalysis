@@ -5,6 +5,7 @@ use super::{
     components::{button::*, input::*},
     state::{State, last_nick, last_site, set_last},
     training::TrainingState,
+    update::Update,
 };
 use crate::sources::Account;
 
@@ -61,7 +62,7 @@ pub fn Search() -> Element {
             if !error.read().is_empty() { p { class: "mt-3 text-bad", role: "alert", "{error}" } }
         }
         section { class: "mx-auto mt-10 flex max-w-[620px] items-center justify-center gap-2.5 text-[13px]",
-            span { class: "text-muted-foreground", "Versão {env!(\"CARGO_PKG_VERSION\")}" }
+            Update {}
         }
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "analise-de-partidas"
-version = "2.0.0-alpha.2"
+version = "2.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later" # exigida pela shakmaty
 publish = false
@@ -36,7 +36,7 @@ windows-sys = { version = "0.61", features = [
 winresource = "0.1"
 
 [features]
-portatil = [] # embute o motor no executável
+portatil = [] # embute o motor no executável; todos os pacotes publicados usam
 
 [profile.release]
 lto = "thin"

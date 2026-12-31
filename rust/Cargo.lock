@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "analise-de-partidas"
-version = "2.0.0-alpha.2"
+version = "2.0.0"
 dependencies = [
  "chrono",
  "dioxus",

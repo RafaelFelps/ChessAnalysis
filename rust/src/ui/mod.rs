@@ -12,6 +12,7 @@ mod search;
 mod settings;
 mod state;
 mod training;
+mod update;
 
 use chrono::{Datelike, Local, TimeZone};
 use dioxus::desktop::{Config, LogicalSize, WindowBuilder, tao::window::Icon, use_asset_handler, wry::http::Response};
@@ -59,7 +60,7 @@ const fn theme_class(light: bool) -> &'static str {
 }
 
 fn piece_svg(name: &str) -> Option<&'static [u8]> {
-    macro_rules! pieces { ($($n:literal)*) => { match name { $($n => Some(include_bytes!(concat!("../../../public/pieces/", $n))),)* _ => None } } }
+    macro_rules! pieces { ($($n:literal)*) => { match name { $($n => Some(include_bytes!(concat!("../../assets/pieces/", $n))),)* _ => None } } }
     pieces!("wK.svg" "wQ.svg" "wR.svg" "wB.svg" "wN.svg" "wP.svg" "bK.svg" "bQ.svg" "bR.svg" "bB.svg" "bN.svg" "bP.svg")
 }
 

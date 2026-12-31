@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Análise de Partidas
+Comment=Análise de partidas de xadrez com Stockfish
+Exec=analise-de-partidas
+Icon=analise-de-partidas
+Categories=Game;BoardGame;
+Terminal=false
+StartupWMClass=analise-de-partidas

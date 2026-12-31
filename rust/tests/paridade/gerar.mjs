@@ -1,14 +1,15 @@
-// Gera esperado.json: o que o app atual (JavaScript) calcula para as partidas de partidas.json, junto com
+// Gera esperado.json: o que a versão antiga (JavaScript, branch legacy) calcula para as partidas de partidas.json, junto com
 // as respostas do motor que ele recebeu. O teste em Rust repete as mesmas respostas e compara as saídas.
-// Uso, na raiz do repositório e depois de "npm ci": STOCKFISH=/caminho/do/stockfish node rust/tests/paridade/gerar.mjs
+// Uso, com uma cópia da branch legacy depois de "npm ci" nela: LEGACY=/caminho/da/copia STOCKFISH=/caminho/do/stockfish node rust/tests/paridade/gerar.mjs
 // partidas.json vem da base pública do Lichess (junho de 2019, CC0) com os nicks trocados, mais três partidas históricas.
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 
 const here = new URL('.', import.meta.url);
-const root = new URL('../../../', here);
+const root = pathToFileURL(`${process.env.LEGACY}/`);
 registerHooks({
   resolve: (spec, ctx, next) =>
     spec === '/vendor/chess.js'
