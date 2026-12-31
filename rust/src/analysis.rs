@@ -211,6 +211,29 @@ pub async fn analyze_game(
     Ok(())
 }
 
+/// Uma análise guardada: o que veio do motor. O resto é recalculado ao abrir.
+#[derive(Serialize, Deserialize)]
+pub struct Saved {
+    /// Versão do Stockfish: a análise de outra versão é refeita
+    pub engine: String,
+    pub depth: u32,
+    /// "Stockfish 19 · profundidade 16 · 12s"
+    pub info: String,
+    pub evals: Vec<Eval>,
+    /// (índice do lance, ideia)
+    pub brilliants: Vec<(usize, Brilliant)>,
+}
+
+/// `None` se a partida ainda não foi analisada
+pub fn pack_analysis(game: &Game, engine: &str, depth: u32, info: String) -> Option<Saved> {
+    game.summary.as_ref()?;
+    let mut evals = game.evals.clone();
+    // a tela mostra até 8 lances da linha do motor
+    evals.iter_mut().flat_map(|e| &mut e.lines).for_each(|l| l.pv.truncate(8));
+    let brilliants = game.plies.iter().filter_map(|p| Some((p.index, p.judged.as_ref()?.brilliant.clone()?))).collect();
+    Some(Saved { engine: engine.into(), depth, info, evals, brilliants })
+}
+
 /// Remonta uma análise guardada, sem usar o motor. `None` se ela não é desta partida.
 pub fn restore_analysis(game: &mut Game, evals: Vec<Eval>, brilliants: Vec<(usize, Brilliant)>) -> Option<()> {
     if evals.len() != game.plies.len() + 1 || brilliants.iter().any(|(i, _)| *i >= game.plies.len()) {

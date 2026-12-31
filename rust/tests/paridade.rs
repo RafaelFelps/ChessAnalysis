@@ -1,7 +1,7 @@
 //! O cálculo em Rust precisa dar o mesmo que o app em JavaScript, com as mesmas respostas do motor.
 //! As saídas esperadas vêm de tests/paridade/gerar.mjs.
 use analise_de_partidas::{
-    analysis::{Class, analyze_game, estimate_rating, restore_analysis},
+    analysis::{Class, Saved, analyze_game, estimate_rating, pack_analysis, restore_analysis},
     engine::Search,
     game::{Game, Phase, fen, parse_game},
     insights::{build_insights, describe_move},
@@ -113,10 +113,14 @@ async fn calculo_igual_ao_do_javascript() {
         assert_same(&got, want, &raw.url);
 
         // uma análise guardada volta igual, sem o motor
-        let brilliants = g.plies.iter().filter_map(|p| Some((p.index, p.judged.as_ref()?.brilliant.clone()?))).collect();
+        let saved = json!(pack_analysis(&g, "motor", depth, String::new()).unwrap()).to_string();
+        let saved: Saved = serde_json::from_str(&saved).unwrap();
         let mut again = Game { evals: vec![], summary: None, ..g.clone() };
         again.plies.iter_mut().for_each(|p| p.judged = None);
-        restore_analysis(&mut again, g.evals.clone(), brilliants).unwrap();
-        assert_eq!(again, g);
+        restore_analysis(&mut again, saved.evals, saved.brilliants).unwrap();
+        assert_same(&plies(&again), &plies(&g), &raw.url);
+        for c in Color::ALL {
+            assert_same(&side(&again, raw, c), &side(&g, raw, c), &raw.url);
+        }
     }
 }

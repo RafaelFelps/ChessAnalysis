@@ -26,7 +26,7 @@ Valores em JSON, com os nomes de campo do app atual, para a importação ser dir
 
 ## Análise em fila (`Job`)
 - `key` (`url` e nick), `depth`, `done`, `total`, `status`
-- `running` passa a `done`, `error` ou `cancelled`. Uma busca por vez; a última partida aberta tem a frente.
+- `running` passa a `done`, `error` ou `cancelled`. Vários motores ao mesmo tempo; a última partida aberta tem a frente, e as outras usam os motores que sobrarem.
 
 ## Armazenamento
 Tabela `kv(loja, chave, valor)`, chave primária `(loja, chave)`.

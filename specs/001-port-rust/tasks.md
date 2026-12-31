@@ -91,10 +91,10 @@ description: "Tarefas do port para Rust"
 
 **Independent Test**: roteiros 2 e 5 de `quickstart.md`
 
-- [ ] T030 [US3] Implementar a fila com testes de prioridade e cancelamento em `rust/src/jobs.rs`, conforme `data-model.md` `Job.status`
-- [ ] T031 [US3] Ligar as abas e as etiquetas da lista em `rust/src/ui/game_tabs.rs` e `rust/src/ui/games.rs`
-- [ ] T032 [US3] Guardar e reabrir análises completas em `rust/src/store.rs` e `rust/src/ui/review.rs`
-- [ ] T033 [US3] Lembrar a partida aberta em cada aba em `rust/src/main.rs`
+- [X] T030 [US3] Implementar a fila com testes de prioridade e cancelamento em `rust/src/jobs.rs`, conforme `data-model.md` `Job.status`
+- [X] T031 [US3] Ligar as abas e as etiquetas da lista em `rust/src/ui/game_tabs.rs` e `rust/src/ui/games.rs`
+- [X] T032 [US3] Guardar e reabrir análises completas em `rust/src/store.rs` e `rust/src/ui/review.rs`
+- [X] T033 [US3] Voltar do Perfil para a partida que estava aberta em `rust/src/ui/state.rs`
 
 **Checkpoint**: Rafael testa o portátil no Windows
 

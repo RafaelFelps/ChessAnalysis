@@ -7,8 +7,11 @@ use super::components::{
 };
 use super::state::{Open, State, Status};
 
-/// Andamento em poucas palavras: "carregando", "64%", "parada" ou nada, se já terminou
-pub fn short_status(open: Open) -> String {
+/// Andamento em poucas palavras: "na fila", "carregando", "64%", "parada" ou nada, se já terminou
+pub fn short_status(state: State, open: Open) -> String {
+    if state.queued(open) {
+        return "na fila".into();
+    }
     match &*open.status.read() {
         Status::Loading => "carregando".into(),
         Status::Running { done, total, .. } => format!("{}%", done * 100 / total),
@@ -28,7 +31,7 @@ pub fn GameTabs() -> Element {
                 for (i, tab) in tabs.iter().copied().enumerate() {
                     {
                         let on = current == Some(tab);
-                        let status = short_status(tab);
+                        let status = short_status(state, tab);
                         let (opponent, rating) = tab.opponent();
                         let (ready, pct) = match &*tab.status.read() {
                             Status::Done { seen, .. } => (!seen, None),

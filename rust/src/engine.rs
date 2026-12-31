@@ -9,8 +9,10 @@ use std::{
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
-use tokio::sync::{OnceCell, Semaphore};
+use tokio::sync::OnceCell;
 use tokio::time::timeout;
+
+use crate::jobs::{Queue, Turn};
 
 const START_TIMEOUT: Duration = Duration::from_secs(30);
 /// Buscando, o Stockfish escreve o tempo todo; calado por tanto tempo, ele travou
@@ -54,7 +56,7 @@ fn extract(bytes: &[u8], path: &Path) -> io::Result<()> {
 // Vários motores de uma thread, cada um numa posição. Em buscas de profundidade fixa, um motor com várias threads
 // leva quase o mesmo tempo que um com uma só; dividir as posições é que usa o processador inteiro.
 
-static SLOTS: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(parallel()));
+static QUEUE: LazyLock<Queue> = LazyLock::new(|| Queue::new(parallel()));
 static IDLE: Mutex<Vec<Engine>> = Mutex::new(Vec::new());
 static PATH: OnceCell<PathBuf> = OnceCell::const_new();
 
@@ -63,16 +65,16 @@ pub fn parallel() -> usize {
     thread::available_parallelism().map_or(1, |n| (n.get() - 1).clamp(1, 8))
 }
 
-/// Avalia uma posição no próximo motor livre. Quem pede primeiro é atendido primeiro.
+/// Avalia uma posição no próximo motor livre. `turn` diz quem passa à frente.
 /// Para interromper, basta soltar o futuro: o motor que estava na busca é encerrado, e outro abre quando fizer falta.
-pub async fn search(fen: &str, depth: u32) -> io::Result<Search> {
+pub async fn search(fen: &str, depth: u32, turn: &Turn) -> io::Result<Search> {
     // fora da linha da tela: na primeira vez, o portátil grava o motor no disco
     let path = PATH.get_or_try_init(async || tokio::task::spawn_blocking(engine_path).await.map_err(io::Error::other)?).await?;
-    search_with(path, fen, depth).await
+    search_with(path, fen, depth, turn).await
 }
 
-async fn search_with(path: &Path, fen: &str, depth: u32) -> io::Result<Search> {
-    let _slot = SLOTS.acquire().await.map_err(io::Error::other)?;
+async fn search_with(path: &Path, fen: &str, depth: u32, turn: &Turn) -> io::Result<Search> {
+    let _slot = QUEUE.wait(turn).await;
     let idle = IDLE.lock().expect("lista de motores").pop();
     let mut engine = match idle {
         Some(engine) => engine,
@@ -209,16 +211,17 @@ mod tests {
         let script = "#!/bin/sh\nwhile read -r l; do case \"$l\" in uci) echo uciok;; isready) echo readyok;; 'go depth 99') ;; 'go depth 1') exit;;\ngo*) echo 'info multipv 1 score cp 7 pv e2e4'; echo 'bestmove e2e4 ponder e7e5';; esac; done\n";
         extract(script.as_bytes(), &path).unwrap();
 
+        let turn = &Turn::new();
         // mais interrupções que motores: nenhuma pode prender uma vaga
         for _ in 0..=parallel() {
-            assert!(timeout(Duration::from_millis(50), search_with(&path, "x", 99)).await.is_err());
-            assert!(search_with(&path, "x", 1).await.is_err());
+            assert!(timeout(Duration::from_millis(50), search_with(&path, "x", 99, turn)).await.is_err());
+            assert!(search_with(&path, "x", 1, turn).await.is_err());
         }
         // calado além do limite: desiste depois da segunda tentativa
-        assert_eq!(search_with(&path, "x", 99).await.unwrap_err().to_string(), "o motor travou");
-        let r = search_with(&path, "x", 5).await.unwrap();
+        assert_eq!(search_with(&path, "x", 99, turn).await.unwrap_err().to_string(), "o motor travou");
+        let r = search_with(&path, "x", 5, turn).await.unwrap();
         assert_eq!((r.bestmove.as_str(), r.lines[0].cp), ("e2e4", Some(7)));
-        assert_eq!((SLOTS.available_permits(), IDLE.lock().unwrap().len()), (parallel(), 1));
+        assert_eq!((QUEUE.free(), IDLE.lock().unwrap().len()), (parallel(), 1));
         fs::remove_file(&path).unwrap();
     }
 }

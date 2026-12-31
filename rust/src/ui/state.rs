@@ -9,13 +9,16 @@ use std::{cell::LazyCell, collections::HashMap, io, time::Instant};
 
 use super::{Screen, board::Arrow};
 use crate::{
-    analysis::{analyze_game, evaluate_position, judge_one},
+    analysis::{Saved, analyze_game, evaluate_position, judge_one, pack_analysis, restore_analysis},
     engine::{parallel, search},
     game::{Game, parse_game},
+    jobs::Turn,
     lines::{At, LineId, Lines, Pending},
     sources::{Account, RawGame, opening_name},
     store::{Shop, Store, data_dir},
 };
+
+const ENGINE: &str = "Stockfish 19";
 
 #[derive(Clone, Copy)]
 pub struct State {
@@ -23,6 +26,8 @@ pub struct State {
     pub account: Signal<Option<Account>>,
     pub tabs: Signal<Vec<Open>>,
     pub active: Signal<usize>,
+    /// Havia uma partida na tela ao sair para o Perfil
+    pub was_open: Signal<bool>,
     pub depth: Signal<u32>,
     pub animation: Signal<u32>,
 }
@@ -47,6 +52,8 @@ pub struct Open {
     task: Signal<Option<Task>>,
     /// A avaliação das variantes, que corre junto com a da partida
     pub lines_task: Signal<Option<Task>>,
+    /// A vez desta partida entre as que estão em análise
+    turn: Signal<Turn>,
     /// Profundidade da última análise: as variantes usam a mesma
     depth: Signal<u32>,
 }
@@ -76,6 +83,7 @@ impl State {
             account: Signal::new(None),
             tabs: Signal::new(vec![]),
             active: Signal::new(0),
+            was_open: Signal::new(false),
             depth: Signal::new(pref("depth").unwrap_or(16)),
             animation: Signal::new(pref("anim").unwrap_or(220)),
         }
@@ -89,7 +97,22 @@ impl State {
     pub fn show_tab(mut self, i: usize) {
         self.active.set(i);
         self.screen.set(Screen::Review);
-        self.tabs.peek()[i].mark_seen();
+        let open = self.tabs.peek()[i];
+        open.mark_seen();
+        open.turn.peek().raise();
+    }
+
+    /// Em análise, mas atrás de outra partida
+    pub fn queued(&self, open: Open) -> bool {
+        let running = |o: &Open| matches!(&*o.status.read(), Status::Loading | Status::Running { .. });
+        let rank = |o: &Open| o.turn.read().rank();
+        running(&open) && self.tabs.read().iter().any(|o| running(o) && rank(o) > rank(&open))
+    }
+
+    /// Volta à partida que estava aberta, ou à lista
+    pub fn back_to_matches(self) {
+        let active = *self.active.peek();
+        if *self.was_open.peek() && active < self.tabs.peek().len() { self.show_tab(active) } else { self.show_games() }
     }
 
     /// Abre a partida numa aba nova, ou volta para a aba dela
@@ -113,11 +136,28 @@ impl State {
             status: Signal::new_in_scope(Status::Loading, root),
             task: Signal::new_in_scope(None, root),
             lines_task: Signal::new_in_scope(None, root),
+            turn: Signal::new_in_scope(Turn::new(), root),
             depth: Signal::new_in_scope(0, root),
         };
         self.tabs.write().push(open);
         self.show_tab(self.tabs.peek().len() - 1);
-        self.analyse(open);
+        if !self.reopen(open) {
+            self.analyse(open);
+        }
+    }
+
+    /// Mostra a análise guardada, se ela é deste motor e da profundidade escolhida agora
+    fn reopen(self, mut open: Open) -> bool {
+        let depth = *self.depth.peek();
+        let saved = stored::<Saved>(Shop::Analyses, &open.raw.peek().url).filter(|s| s.engine == ENGINE && s.depth == depth);
+        let (Some(saved), Ok(mut game)) = (saved, build_game(&open.raw.peek())) else { return false };
+        if restore_analysis(&mut game, saved.evals, saved.brilliants).is_none() {
+            return false;
+        }
+        open.game.set(game);
+        open.depth.set(depth);
+        open.status.set(Status::Done { info: saved.info, seen: true });
+        true
     }
 
     /// Fechar a aba que está na tela volta para a lista; fechar outra não muda a tela
@@ -150,23 +190,29 @@ impl State {
         open.game.set(game.clone());
         open.status.set(Status::Loading);
         let depth = *self.depth.peek();
+        let turn = open.turn.peek().clone();
+        turn.raise();
         open.depth.set(depth);
         open.lines.write().forget_evals();
         open.evaluate_lines();
         open.task.set(Some(spawn_forever(async move {
+            // shortcut: conta também a espera na fila; medir por busca se o tempo restante confundir
             let started = Instant::now();
             let progress = |done: usize, total: usize| {
                 let left = started.elapsed().as_secs_f64() / done as f64 * (total - done) as f64;
                 open.status.set(Status::Running { done, total, depth, seconds_left: (done > 2).then_some(left.round() as u64) });
             };
-            let result = analyze_game(&mut game, depth, parallel(), async |fen, depth| search(&fen, depth).await, progress).await;
+            let result = analyze_game(&mut game, depth, parallel(), async |fen, depth| search(&fen, depth, &turn).await, progress).await;
             open.task.set(None);
             match result {
                 Ok(()) => {
-                    let seconds = started.elapsed().as_secs_f64().round();
+                    let info = format!("{ENGINE} · profundidade {depth} · {}s", started.elapsed().as_secs_f64().round());
+                    if let Some(saved) = pack_analysis(&game, ENGINE, depth, info.clone()) {
+                        store(Shop::Analyses, &open.raw.peek().url, &saved);
+                    }
                     open.game.set(game);
                     let seen = self.current() == Some(open);
-                    open.status.set(Status::Done { info: format!("Stockfish 19 · profundidade {depth} · {seconds}s"), seen });
+                    open.status.set(Status::Done { info, seen });
                 }
                 Err(e) => open.status.set(Status::Stopped(format!("Falha na análise: {e}"))),
             }
@@ -243,7 +289,8 @@ impl Open {
 
     async fn evaluate_pending(mut self) -> io::Result<()> {
         let depth = *self.depth.peek();
-        let analyse = async |fen: String, depth: u32| search(&fen, depth).await;
+        let turn = Turn::urgent();
+        let analyse = async |fen: String, depth: u32| search(&fen, depth, &turn).await;
         loop {
             let next = self.lines.peek().pending(&self.game.peek(), *self.at.peek());
             match next {
@@ -252,7 +299,7 @@ impl Open {
                     self.lines.write().set_eval(at, eval);
                 }
                 Some(Pending::Move { at, ply, previous, before, after }) => {
-                    let ply = judge_one(*ply, previous.map(|p| *p), &before, &after, depth, analyse).await?;
+                    let ply = judge_one(*ply, previous.map(|p| *p), &before, &after, depth, &analyse).await?;
                     self.lines.write().set_ply(at, ply);
                 }
                 None => return Ok(()),
@@ -308,23 +355,31 @@ fn build_game(raw: &RawGame) -> Result<Game, String> {
     Ok(game)
 }
 
-// ---------- preferências ----------
+// ---------- dados salvos ----------
 
 thread_local! {
-    /// `None` se a pasta de dados não puder ser usada: o app funciona, só não lembra das escolhas
+    /// `None` se a pasta de dados não puder ser usada: o app funciona, só não lembra de nada
     static STORE: LazyCell<Option<Store>> = const { LazyCell::new(|| {
         Store::open(&data_dir().join("dados.db")).map_err(|e| eprintln!("Dados não serão salvos: {e}")).ok()
     }) };
 }
 
+fn stored<T: DeserializeOwned>(shop: Shop, key: &str) -> Option<T> {
+    STORE.with(|s| s.as_ref()?.get(shop, key).ok()?)
+}
+
+fn store(shop: Shop, key: &str, value: &impl Serialize) {
+    STORE.with(|s| {
+        if let Some(Err(e)) = s.as_ref().map(|s| s.put(shop, key, value)) {
+            eprintln!("{key} não foi salvo: {e}");
+        }
+    });
+}
+
 pub fn pref<T: DeserializeOwned>(name: &str) -> Option<T> {
-    STORE.with(|s| s.as_ref()?.get(Shop::Prefs, name).ok()?)
+    stored(Shop::Prefs, name)
 }
 
 pub fn set_pref(name: &str, value: &impl Serialize) {
-    STORE.with(|s| {
-        if let Some(Err(e)) = s.as_ref().map(|s| s.put(Shop::Prefs, name, value)) {
-            eprintln!("Preferência {name} não foi salva: {e}");
-        }
-    });
+    store(Shop::Prefs, name, value);
 }

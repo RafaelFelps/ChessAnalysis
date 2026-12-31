@@ -55,7 +55,7 @@ pub fn Games() -> Element {
     let lichess = a.site == Site::Lichess;
     let job = |url: &str| {
         let open = tabs.read().iter().copied().find(|o| o.raw.read().url == url && *o.user.read() == a.nick)?;
-        Some(short_status(open)).filter(|s| !s.is_empty())
+        Some(short_status(state, open)).filter(|s| !s.is_empty())
     };
     rsx! {
         section { class: "mb-4 flex items-center gap-3.5",

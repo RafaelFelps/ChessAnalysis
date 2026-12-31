@@ -138,7 +138,7 @@ fn App() -> Element {
     });
     let data = use_context_provider(sample::load);
     let state = use_context_provider(State::new);
-    let mut screen = state.screen;
+    let State { mut screen, mut was_open, .. } = state;
     use_future(move || async move {
         let mut keys = document::eval(KEYS);
         while let Ok(key) = keys.recv::<String>().await {
@@ -158,8 +158,13 @@ fn App() -> Element {
                     "Análise de Partidas"
                 }
                 nav { class: "mr-auto flex gap-1", "aria-label": "Seções",
-                    Button { variant: tab(!on_profile), aria_pressed: !on_profile, onclick: move |_| state.show_games(), "Partidas" }
-                    Button { variant: tab(on_profile), aria_pressed: on_profile, onclick: move |_| screen.set(Screen::ProfileSetup), "Perfil" }
+                    Button { variant: tab(!on_profile), aria_pressed: !on_profile, onclick: move |_| if on_profile { state.back_to_matches() } else { state.show_games() }, "Partidas" }
+                    Button { variant: tab(on_profile), aria_pressed: on_profile, onclick: move |_| {
+                        if !on_profile {
+                            was_open.set(state.current().is_some());
+                        }
+                        screen.set(Screen::ProfileSetup);
+                    }, "Perfil" }
                 }
                 Setting { label: "Profundidade", name: "depth", value: state.depth, options: DEPTHS }
                 Setting { label: "Animação", name: "anim", value: state.animation, options: ANIMATIONS }
