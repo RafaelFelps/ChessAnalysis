@@ -218,10 +218,14 @@ impl Open {
         }
     }
 
-    pub fn delete_line(mut self, id: LineId) {
+    /// Apaga a variante a partir do lance `from`; 0 apaga ela toda
+    pub fn delete_line(mut self, id: LineId, from: usize) {
+        // a resposta de um lance apagado não pode cair no que for jogado no lugar dele
+        self.cancel_lines();
         let at = *self.at.peek();
-        let next = self.lines.write().delete(id, at);
+        let next = self.lines.write().delete(id, from, at);
         self.at.set(next);
+        self.evaluate_lines();
     }
 
     /// Avalia o que falta nas variantes, uma posição por vez, sem parar a análise da partida

@@ -207,7 +207,7 @@ pub fn Board(
                                                 onmove.call(m);
                                             }
                                         },
-                                        img { src: piece_src(pos.turn(), role), alt: "" }
+                                        img { class: "size-full", src: piece_src(pos.turn(), role), alt: "" }
                                     }
                                 }
                             }

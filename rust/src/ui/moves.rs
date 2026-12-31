@@ -6,12 +6,15 @@ use super::{ClassIcon, Dot, board::piece_src, components::icons::X, state::Open}
 use crate::{
     analysis::{Class, fixed, round},
     game::Ply,
-    lines::{At, Line},
+    lines::{At, Line, LineId},
 };
 
 /// Rola só a lista, nunca a página, até o lance atual
 const KEEP_VISIBLE: &str = "const l = document.getElementById('moves'), c = l?.querySelector('[data-active=true]');
 if (c) { const y = c.getBoundingClientRect().top - l.getBoundingClientRect().top; if (y < 0 || y > l.clientHeight - 50) l.scrollTop += y - l.clientHeight / 2; }";
+
+/// O menu do botão direito: a variante, o lance e onde abrir
+type MoveMenu = Signal<Option<(LineId, usize, f64, f64)>>;
 
 const COLS: &str = "grid grid-cols-[26px_1fr_1fr] gap-x-1 gap-y-0.5";
 
@@ -22,6 +25,7 @@ pub fn Moves(open: Open) -> Element {
         at.read();
         document::eval(KEEP_VISIBLE);
     });
+    let mut menu: MoveMenu = use_context_provider(|| Signal::new(None));
     let g = game.read();
     let longest = g.plies.iter().filter_map(|p| p.time_spent).fold(1.0, f64::max);
     let spent = |c: Color| g.plies.iter().filter(|p| p.color == c).filter_map(|p| p.time_spent).collect::<Vec<_>>();
@@ -62,6 +66,21 @@ pub fn Moves(open: Open) -> Element {
             }
             // jogadas depois do fim da partida
             Variations { open, origin: At::Game(g.plies.len()) }
+        }
+        if let Some((id, i, x, y)) = menu() {
+            div { class: "fixed inset-0 z-50", role: "menu", onclick: move |_| menu.set(None), oncontextmenu: move |_| menu.set(None),
+                onkeydown: move |e| if e.key() == Key::Escape { menu.set(None) },
+                button {
+                    r#type: "button",
+                    role: "menuitem",
+                    class: "absolute flex w-[230px] cursor-pointer items-center gap-2 rounded-md border bg-card px-3 py-2 text-left text-[13px] font-semibold shadow-lg transition-colors hover:bg-accent",
+                    style: "left:min({x}px,100vw - 240px);top:min({y}px,100vh - 50px)",
+                    onmounted: move |e| async move { let _ = e.set_focus(true).await; },
+                    onclick: move |_| open.delete_line(id, i),
+                    X { class: "size-3.5 text-[#ee6b5d]" }
+                    "Apagar deste lance em diante"
+                }
+            }
         }
         if g.plies.iter().any(|p| p.time_spent.is_some()) {
             div { class: "{COLS} mt-1.5 border-t px-1 pt-2 text-[11px] text-muted-foreground",
@@ -149,6 +168,7 @@ fn Variations(open: Open, origin: At) -> Element {
 fn VariationRow(open: Open, line: Line) -> Element {
     let Open { mut at, lines, .. } = open;
     let id = line.id;
+    let mut menu: MoveMenu = use_context();
     let branches = |i: usize| lines.read().from(At::Line(id, i)).next().is_some();
     rsx! {
         div { class: "relative col-span-full my-1 ml-[18px] flex basis-full flex-wrap items-center gap-0.5 rounded-r-md border-l-2 border-l-[#8b8880] bg-white/5 py-1 pr-7 pl-2 text-[12.5px]",
@@ -163,6 +183,10 @@ fn VariationRow(open: Open, line: Line) -> Element {
                     title: p.cls().map(|c| c.look().0),
                     "data-active": at() == At::Line(id, i + 1),
                     onclick: move |_| at.set(At::Line(id, i + 1)),
+                    oncontextmenu: move |e| {
+                        let p = e.client_coordinates();
+                        menu.set(Some((id, i, p.x, p.y)));
+                    },
                     if p.piece != Role::Pawn && !p.san.starts_with("O-O") {
                         img { class: "size-[15px] {PIECE_SHADOW[p.color as usize]}", src: piece_src(p.color, p.piece), alt: "" }
                     }
@@ -175,12 +199,14 @@ fn VariationRow(open: Open, line: Line) -> Element {
                 }
                 Variations { open, origin: At::Line(id, i) }
             }
+            // as que trocavam um lance já apagado
+            Variations { open, origin: At::Line(id, line.moves.len()) }
             button {
                 r#type: "button",
                 class: "absolute top-1.5 right-1 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:text-[#ee6b5d]",
                 "aria-label": "Apagar variante",
                 title: "Apagar variante",
-                onclick: move |_| open.delete_line(id),
+                onclick: move |_| open.delete_line(id, 0),
                 X { class: "size-3.5" }
             }
         }

@@ -92,13 +92,6 @@ pub fn Review(open: Open) -> Element {
                     }
                 }
                 ProgressCard { open }
-                if let Some(l) = line {
-                    LineBox {
-                        from: lines.ply(&g, l.origin).map_or("na posição inicial".into(), |p| format!("após {}", p.label())),
-                        onback: move |()| at.set(At::Game(base)),
-                        ondelete: { let id = l.id; move |()| open.delete_line(id) },
-                    }
-                }
                 if let Some(p) = waiting {
                     div { class: "rounded-lg border-l-4 bg-secondary px-3.5 py-3",
                         b { "{p.label()} — lance válido" }
@@ -199,19 +192,6 @@ fn EvalBar(eval: Option<Eval>, pending: bool, flipped: bool) -> Element {
         div { class: "relative w-[26px] flex-none overflow-hidden rounded bg-[#403e3a]", role: "img", "aria-label": "Avaliação {text}",
             div { class: if flipped { "absolute inset-x-0 top-0 bg-[#f2f2f2] transition-[height] duration-300" } else { "absolute inset-x-0 bottom-0 bg-[#f2f2f2] transition-[height] duration-300" }, style: "height:{white}%" }
             span { class: "absolute inset-x-0 z-1 text-center text-[10px] font-bold {place}", style: if ahead { "color:#333" } else { "color:#f2f2f2" }, "{text}" }
-        }
-    }
-}
-
-/// De onde a variante sai e como voltar
-#[component]
-fn LineBox(from: String, onback: EventHandler<()>, ondelete: EventHandler<()>) -> Element {
-    rsx! {
-        div { class: "flex items-center gap-2 rounded-lg border-l-4 border-l-[#5c8bb0] bg-secondary px-3 py-2.5",
-            b { class: "text-sm", "Variante" }
-            span { class: "min-w-0 truncate text-xs text-muted-foreground", "{from}" }
-            Button { class: "ml-auto", variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Voltar à partida (Esc)", onclick: move |_| onback.call(()), "Voltar à partida" }
-            Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Apagar esta variante e as que saem dela", onclick: move |_| ondelete.call(()), "Apagar" }
         }
     }
 }

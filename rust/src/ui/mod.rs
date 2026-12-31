@@ -59,7 +59,7 @@ enum Screen {
 /// Teclado, linha do gráfico e arraste das peças: o que precisa responder na hora, sem passar pelo Rust
 const KEYS: &str = "document.addEventListener('keydown', (e) => {
   if (!document.getElementById('review') || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input')
-    || document.querySelector('[data-name=SelectContent][data-state=open]')) return;
+    || document.querySelector('[data-name=SelectContent][data-state=open], [role=menu]')) return;
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape', 'x', 'X', 'f', 'F'].includes(e.key)) return;
   e.preventDefault();
   dioxus.send(e.key);
@@ -79,7 +79,7 @@ document.addEventListener('mousemove', (e) => {
 });
 // arrastar peças: a página move o desenho, e o Rust só recebe os cliques nas casas de saída e de chegada
 let drag = null;
-document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.board')) e.preventDefault(); });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.board, #moves, [role=menu]')) e.preventDefault(); });
 document.addEventListener('pointerdown', (e) => {
   const from = e.button === 0 && e.target.closest?.('.sq[data-mine=true]');
   if (from) drag = { from, img: from.querySelector('img'), x: e.clientX, y: e.clientY, moving: false };

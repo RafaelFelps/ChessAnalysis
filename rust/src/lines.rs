@@ -138,20 +138,25 @@ impl Lines {
         }
     }
 
-    /// Apaga a variante e as que saem dela. Devolve para onde ir se `at` estava em alguma delas.
-    pub fn delete(&mut self, id: LineId, at: At) -> At {
-        let origin = self.get(id).map_or(at, |l| l.origin);
+    /// Apaga os lances da variante a partir do lance `from` (0 apaga ela toda) e as variantes que saem deles.
+    /// Devolve para onde ir se `at` estava em algum deles.
+    pub fn delete(&mut self, id: LineId, from: usize, at: At) -> At {
+        let Some(line) = self.get_mut(id) else { return at };
+        let left = if from == 0 { line.origin } else { At::Line(id, from) };
+        line.moves.truncate(from);
+        line.evals.truncate(from + 1);
         // quem nasceu depois sai de quem nasceu antes: uma passada basta
-        let mut doomed = vec![id];
+        let mut doomed = vec![];
         self.list.retain(|l| {
-            let dies = l.id == id || matches!(l.origin, At::Line(parent, _) if doomed.contains(&parent));
+            let dies =
+                l.moves.is_empty() || matches!(l.origin, At::Line(parent, k) if doomed.contains(&parent) || (parent == id && k > from));
             if dies {
                 doomed.push(l.id);
             }
             !dies
         });
         match at {
-            At::Line(current, _) if doomed.contains(&current) => origin,
+            At::Line(current, k) if doomed.contains(&current) || (current == id && k > from) => left,
             _ => at,
         }
     }
@@ -234,9 +239,28 @@ mod tests {
         assert_eq!(lines.step(&game, nc3, false), c5);
         assert_eq!(lines.step(&game, c5, false), At::Game(1));
 
-        assert_eq!(lines.delete(1, nc3), At::Game(1)); // leva a subvariante junto
+        assert_eq!(lines.delete(1, 0, nc3), At::Game(1)); // leva a subvariante junto
         assert_eq!(lines.list.len(), 1);
-        assert_eq!(lines.delete(3, At::Game(2)), At::Game(2));
+        assert_eq!(lines.delete(3, 0, At::Game(2)), At::Game(2));
+    }
+
+    #[test]
+    fn apaga_de_um_lance_em_diante() {
+        let game = parse_game("1. e4 e5 *").unwrap();
+        let mut lines = Lines::default();
+        let mut at = At::Game(1);
+        for uci in ["c7c5", "g1f3", "d7d6", "d2d4"] {
+            at = play(&mut lines, &game, at, uci);
+        }
+        let instead_of_nf3 = play(&mut lines, &game, At::Line(1, 1), "b1c3");
+        let instead_of_d6 = play(&mut lines, &game, At::Line(1, 2), "b8c6");
+
+        // apagar Nf3 leva d6, d4 e a variante que trocava d6; a que trocava o próprio Nf3 fica
+        assert_eq!(lines.delete(1, 1, at), At::Line(1, 1));
+        assert_eq!(lines.get(1).unwrap().moves.len(), 1);
+        assert!(lines.ply(&game, instead_of_nf3).is_some() && lines.ply(&game, instead_of_d6).is_none());
+        assert_eq!(lines.delete(1, 1, instead_of_nf3), instead_of_nf3);
+        assert_eq!(play(&mut lines, &game, At::Line(1, 1), "g1f3"), At::Line(1, 2)); // a variante continua de onde parou
     }
 
     #[test]
@@ -254,7 +278,7 @@ mod tests {
         lines.set_eval(first, Eval::default());
         let Some(Pending::Move { at, ply, previous, .. }) = lines.pending(&game, first) else { panic!("faltava classificar") };
         assert_eq!((at, ply.san.as_str(), previous.unwrap().san.as_str()), (first, "c5", "e4"));
-        lines.delete(1, first);
+        lines.delete(1, 0, first);
         lines.set_eval(first, Eval::default()); // resposta que chegou tarde
         assert_eq!(position(lines.pending(&game, first)), Some(second));
     }
