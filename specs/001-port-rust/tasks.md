@@ -132,6 +132,7 @@ description: "Tarefas do port para Rust"
 - [X] T059 Tema claro e escuro (`rust/tailwind.css`, Configurações) e "Análise de perfil" no menu
 - [X] T060 Profundidades 12, 16 e 20 na análise de perfil e aba de partida que fecha com o botão do meio
 - [X] T061 Visão geral do perfil, aprovada na prévia: nota de 0 a 100 com níveis, de onde ela vem, rating, precisão, lance mais caro e por onde começar (`rust/src/profile/score.rs`, `rust/src/ui/overview.rs`)
+- [X] T062 Ajustes da Visão geral pedidos no teste: badges sem peça, sem pesos nem rodapé, e gráfico de rating que não abre a partida e com o rótulo corrigido
 
 ## Phase 8: User Story 5 - Instalar, atualizar e trazer os dados (P3)
 
