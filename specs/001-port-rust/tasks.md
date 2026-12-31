@@ -1,0 +1,159 @@
+---
+description: "Tarefas do port para Rust"
+---
+
+# Tasks: Port do app para Rust
+
+**Input**: documentos em `specs/001-port-rust/`
+
+**Prerequisites**: aprovação do Rafael em `plan.md` e neste arquivo. **Nenhuma tarefa começa antes disso.**
+
+**Tests**: incluídos, por exigência do princípio IV da constituição.
+
+**Regra de escrita**: `ponytail` ativo em toda tarefa; `ponytail-review` ao fim de cada fase.
+
+## Phase 1: Setup
+
+- [ ] T001 Criar o pacote em `rust/Cargo.toml`, `rust/src/lib.rs` e `rust/src/main.rs`, com licença GPL-3.0 em `rust/LICENSE`
+- [ ] T002 [P] Criar `rust/tailwind.css` com as cores atuais nos tokens do RustUI e gerar `rust/assets/app.css`
+- [ ] T003 [P] Copiar do RustUI para `rust/src/ui/components/` só os componentes usados, com a licença MIT
+- [ ] T004 [P] Criar `.github/workflows/rust.yml` com testes e clippy em Windows e Linux, só para a branch, sem publicar Release
+
+---
+
+## Phase 2: Foundational
+
+**Purpose**: o cálculo, provado igual ao atual antes de qualquer tela
+
+- [ ] T005 Criar `rust/tests/paridade/gerar.mjs`, que roda o JavaScript atual sobre partidas da base CC0 do Lichess, com nicks trocados, e grava respostas do motor e saídas
+- [ ] T006 Implementar `rust/src/engine.rs`: início, busca, parada, tempo limite e queda do motor, conforme `contracts/externos.md`
+- [ ] T007 Implementar `rust/src/game.rs`: leitura do PGN, fases, relógio e tempo por lance, conforme `data-model.md` `Ply.phase`, `Ply.clock` e `Ply.timeSpent`
+- [ ] T008 Implementar `rust/src/analysis.rs`: avaliação, dez classes, precisão, fases e rating estimado, conforme `data-model.md` `Ply.cls`, `Eval.win` e `Eval.terminal`
+- [ ] T009 [P] Implementar `rust/src/brilliant.rs`
+- [ ] T010 [P] Implementar `rust/src/insights.rs` com os textos atuais
+- [ ] T011 Criar `rust/tests/paridade.rs` comparando T007 a T010 com as saídas do JavaScript
+- [ ] T012 [P] Implementar `rust/src/store.rs` com a tabela e as lojas de `data-model.md`, em pasta própria
+
+**Checkpoint**: `cargo test` prova a igualdade do cálculo
+
+---
+
+## Phase 3: Telas para aprovação
+
+**Purpose**: princípio V. Telas montadas com dados de exemplo, sem lógica
+
+- [ ] T013 Montar topo, faixa de análises e tela de busca em `rust/src/ui/search.rs` e `rust/src/ui/jobs_bar.rs`
+- [ ] T014 [P] Montar a lista de partidas em `rust/src/ui/games.rs`
+- [ ] T015 [P] Montar a tela da partida, abas Resumo e Lances, em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
+- [ ] T016 [P] Montar a aba Perfil e as cinco abas do relatório em `rust/src/ui/profile.rs`
+- [ ] T017 Enviar ao Rafael as imagens das telas ao lado das atuais
+
+**PARADA**: as fases seguintes esperam a aprovação do visual
+
+---
+
+## Phase 4: User Story 1 - Analisar uma partida (P1), primeira versão utilizável
+
+**Goal**: buscar, abrir e receber a análise completa
+
+**Independent Test**: roteiro 1 de `quickstart.md`
+
+- [ ] T018 [US1] Implementar `rust/src/sources.rs`: os dois sites, paginação, Atualizar, mensagens de erro, conforme `data-model.md` `Game.platform`, `Game.pgn` e `Game.time_class`
+- [ ] T019 [US1] Ligar busca, preferências e lista em `rust/src/ui/search.rs` e `rust/src/ui/games.rs`
+- [ ] T020 [US1] Implementar o tabuleiro em `rust/src/ui/board.rs`: posição, destaque, selo, seta do melhor lance, girar e animação
+- [ ] T021 [US1] Ligar a análise com andamento, barra de avaliação, Resumo, gráfico e Lances em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
+- [ ] T022 [US1] Navegação por botões e teclado, link da partida e Analisar novamente em `rust/src/ui/review.rs`
+- [ ] T023 [US1] Instância única e aviso de WebView2 ausente em `rust/src/main.rs`
+- [ ] T024 [US1] Gerar o portátil de teste com motor embutido em `rust/src/engine.rs` e `.github/workflows/rust.yml`
+
+**Checkpoint**: Rafael testa o portátil no Windows
+
+---
+
+## Phase 5: User Story 2 - Testar outras linhas (P2)
+
+**Goal**: variantes e marcações
+
+**Independent Test**: roteiro 3 de `quickstart.md`
+
+- [ ] T025 [US2] Clique, arraste, destinos legais e promoção em `rust/src/ui/board.rs`, com teste de fluidez no Windows
+- [ ] T026 [US2] Árvore de variantes com testes em `rust/src/lines.rs`, conforme `data-model.md` `Line.parent` e `Line.base`
+- [ ] T027 [US2] Avaliar e classificar os lances da variante sem interromper a análise principal em `rust/src/lines.rs`
+- [ ] T028 [US2] Mostrar, navegar e apagar variantes em `rust/src/ui/moves.rs` e `rust/src/ui/review.rs`
+- [ ] T029 [US2] Setas e círculos por lance, nas quatro cores, em `rust/src/ui/board.rs`
+
+---
+
+## Phase 6: User Story 3 - Segundo plano e reabertura (P2)
+
+**Goal**: fila de análises e resultados guardados
+
+**Independent Test**: roteiros 2 e 5 de `quickstart.md`
+
+- [ ] T030 [US3] Implementar a fila com testes de prioridade e cancelamento em `rust/src/jobs.rs`, conforme `data-model.md` `Job.status`
+- [ ] T031 [US3] Ligar a faixa e as etiquetas da lista em `rust/src/ui/jobs_bar.rs` e `rust/src/ui/games.rs`
+- [ ] T032 [US3] Guardar e reabrir análises completas em `rust/src/store.rs` e `rust/src/ui/review.rs`
+- [ ] T033 [US3] Lembrar a partida aberta em cada aba em `rust/src/main.rs`
+
+**Checkpoint**: Rafael testa o portátil no Windows
+
+---
+
+## Phase 7: User Story 4 - Perfil (P3)
+
+**Goal**: relatório, plano e puzzles
+
+**Independent Test**: roteiro 4 de `quickstart.md`
+
+- [ ] T034 [US4] Vários motores em paralelo e resumo de partida em `rust/src/profile/digest.rs`
+- [ ] T035 [P] [US4] Portar estilo e médias de referência em `rust/src/profile/style.rs`
+- [ ] T036 [P] [US4] Portar derrotas, erros repetidos e fases em `rust/src/profile/report.rs`
+- [ ] T037 [P] [US4] Portar o plano de 30 dias em `rust/src/profile/plan.rs`
+- [ ] T038 [US4] Portar a criação de puzzles em `rust/src/profile/puzzles.rs`
+- [ ] T039 [US4] Estender `rust/tests/paridade.rs` a T034 a T038
+- [ ] T040 [US4] Ligar escolha, andamento, parar, continuar, salvar e apagar em `rust/src/ui/profile.rs`
+- [ ] T041 [US4] Ligar as cinco abas, abrir partida no lance e resolver puzzles em `rust/src/ui/profile.rs`
+- [ ] T042 [US4] Medir SC-002 no mesmo computador e registrar em `specs/001-port-rust/quickstart.md`
+
+**Checkpoint**: Rafael testa o portátil no Windows
+
+---
+
+## Phase 8: User Story 5 - Instalar, atualizar e trazer os dados (P3)
+
+**Goal**: troca sem perda
+
+**Independent Test**: instalar sobre a versão atual com uma cópia dos dados
+
+- [ ] T043 [US5] Configurar NSIS, .deb e AppImage em `rust/Dioxus.toml`, com os parâmetros de `contracts/externos.md`
+- [ ] T044 [US5] Implementar Verificar atualizações em `rust/src/update.rs` e na tela de busca
+- [ ] T045 [US5] Importar `dados.json` numa transação, com teste de falha no meio, em `rust/src/store.rs`
+- [ ] T046 [US5] Preparar, em branch própria a partir da `main`, a gravação de `dados.json` na versão atual (`electron/main.js` e `public/js/profile-data.js`)
+- [ ] T047 [US5] Testar a troca completa no Windows com cópia dos dados do Rafael
+
+**PARADA**: a troca só acontece com o pedido do Rafael
+
+---
+
+## Phase 9: Polish
+
+- [ ] T048 Conferir SC-001 a SC-006 e o roteiro inteiro de `quickstart.md`
+- [ ] T049 [P] Atualizar `README.md` para a versão em Rust
+- [ ] T050 Adaptar `.github/workflows/release.yml` à versão 2.0.0 e remover `electron/`, `public/js/`, `server.js`, `iniciar.bat` e `package.json`, no pull request da troca
+
+---
+
+## Dependencies & Execution Order
+
+- Fase 1, depois 2, depois 3. A aprovação do visual libera a 4.
+- US2 e US3 dependem de US1 e são independentes entre si. US4 depende de US1 e do armazenamento (T012). US5 depende de todas.
+- T007 antes de T008; T008 antes de T009 e T010; T011 fecha a fase 2.
+
+## Parallel Opportunities
+
+- Fase 1: T002, T003 e T004. Fase 2: T009, T010 e T012. Fase 3: T014, T015 e T016. Fase 7: T035, T036 e T037.
+
+## Implementation Strategy
+
+A primeira versão utilizável é a fase 4. Cada história depois dela vira um portátil novo para teste, e o
+app atual continua sendo o oficial até a T050.
