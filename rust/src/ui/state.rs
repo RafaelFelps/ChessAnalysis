@@ -202,7 +202,7 @@ impl State {
                 let left = started.elapsed().as_secs_f64() / done as f64 * (total - done) as f64;
                 open.status.set(Status::Running { done, total, depth, seconds_left: (done > 2).then_some(left.round() as u64) });
             };
-            let result = analyze_game(&mut game, depth, parallel(), async |fen, depth| search(&fen, depth, &turn).await, progress).await;
+            let result = analyze_game(&mut game, depth, parallel(), async |fen, depth| search(&fen, depth, 2, &turn).await, progress).await;
             open.task.set(None);
             match result {
                 Ok(()) => {
@@ -290,7 +290,7 @@ impl Open {
     async fn evaluate_pending(mut self) -> io::Result<()> {
         let depth = *self.depth.peek();
         let turn = Turn::urgent();
-        let analyse = async |fen: String, depth: u32| search(&fen, depth, &turn).await;
+        let analyse = async |fen: String, depth: u32| search(&fen, depth, 2, &turn).await;
         loop {
             let next = self.lines.peek().pending(&self.game.peek(), *self.at.peek());
             match next {

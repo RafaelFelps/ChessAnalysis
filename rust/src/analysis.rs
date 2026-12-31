@@ -249,7 +249,8 @@ pub fn restore_analysis(game: &mut Game, evals: Vec<Eval>, brilliants: Vec<(usiz
     Some(())
 }
 
-fn finish(game: &mut Game, evals: Vec<Eval>) {
+/// Guarda as avaliações na partida e resume os dois lados
+pub(crate) fn finish(game: &mut Game, evals: Vec<Eval>) {
     game.evals = evals;
     game.summary = Some(ByColor::new_with(|c| summarize(game, c)));
 }
@@ -380,7 +381,7 @@ fn harmonic_mean(v: &[f64]) -> f64 {
     v.len() as f64 / v.iter().map(|x| 1.0 / x.max(1.0)).sum::<f64>()
 }
 
-fn mean(v: &[f64]) -> f64 {
+pub(crate) fn mean(v: &[f64]) -> f64 {
     v.iter().sum::<f64>() / v.len() as f64
 }
 

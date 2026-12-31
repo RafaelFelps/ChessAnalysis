@@ -5,6 +5,7 @@ use analise_de_partidas::{
     engine::Search,
     game::{Game, Phase, fen, parse_game},
     insights::{build_insights, describe_move},
+    profile::{Cache, Theme, build_plan, build_puzzles, build_report, digest_game},
     sources::{RawGame, opening_name, outcome_for},
 };
 use serde_json::{Map, Value, json};
@@ -81,6 +82,11 @@ fn side(g: &Game, raw: &RawGame, color: Color) -> Value {
     })
 }
 
+/// Responde como o motor respondeu ao app em JavaScript
+async fn replay(motor: &HashMap<String, Search>, fen: String) -> io::Result<Search> {
+    motor.get(&fen).cloned().ok_or_else(|| io::Error::other(format!("o JavaScript não pediu {fen}")))
+}
+
 #[tokio::test]
 async fn calculo_igual_ao_do_javascript() {
     let raws: Vec<RawGame> = serde_json::from_str(PARTIDAS).unwrap();
@@ -97,9 +103,7 @@ async fn calculo_igual_ao_do_javascript() {
         if let Some(t) = &raw.termination {
             g.headers.insert("Termination".into(), t.clone());
         }
-        let analyse =
-            async |fen: String, _| motor.get(&fen).cloned().ok_or_else(|| io::Error::other(format!("o JavaScript não pediu {fen}")));
-        analyze_game(&mut g, depth, 4, analyse, |_, _| {}).await.unwrap();
+        analyze_game(&mut g, depth, 4, async |fen, _| replay(&motor, fen).await, |_, _| {}).await.unwrap();
         let got = json!({
             "url": raw.url, "opening": g.opening, "baseTime": g.base_time,
             "evals": g.evals.iter().map(|e| {
@@ -123,4 +127,43 @@ async fn calculo_igual_ao_do_javascript() {
             assert_same(&side(&again, raw, c), &side(&g, raw, c), &raw.url);
         }
     }
+}
+
+#[tokio::test]
+async fn perfil_igual_ao_do_javascript() {
+    let mut raws: Vec<RawGame> = serde_json::from_str(PARTIDAS).unwrap();
+    let mut want: Value = serde_json::from_str(ESPERADO).unwrap();
+    let depth = want["depth"].as_u64().unwrap() as u32;
+    let motor: HashMap<String, Search> = serde_json::from_value(want["motor"].take()).unwrap();
+    let deep: HashMap<String, Search> = serde_json::from_value(want["motorPuzzles"].take()).unwrap();
+    let want = &want["perfil"];
+    // a mesma montagem de gerar.mjs
+    for raw in raws[..4].to_vec() {
+        raws.extend([2, 3].map(|n| RawGame { url: format!("{}-{n}", raw.url), ..raw.clone() }));
+    }
+    let cache = Cache::default();
+    let mut digests = vec![];
+    for raw in &raws {
+        for side in [&raw.white, &raw.black] {
+            let nick = side.username.to_lowercase();
+            let digest = digest_game(raw, &nick, depth, &cache, &async |fen, _| replay(&motor, fen).await).await.unwrap().unwrap();
+            digests.push(digest);
+        }
+    }
+    let mut resumos = json!(digests);
+    for d in resumos.as_array_mut().unwrap() {
+        ["raw", "evals"].iter().for_each(|k| drop(d.as_object_mut().unwrap().remove(*k)));
+    }
+    assert_same(&resumos, &want["resumos"], "resumos");
+
+    let report = build_report(&digests);
+    let mut got = json!(report);
+    for t in got["themes"].as_array_mut().unwrap() {
+        t["texto"] = json!(serde_json::from_value::<Theme>(t["theme"].clone()).unwrap().text());
+    }
+    assert_same(&got, &want["relatorio"], "relatorio");
+
+    let puzzles = build_puzzles(&digests, 8, 4, async |fen, _| replay(&deep, fen).await, |_| {}).await.unwrap();
+    assert_same(&json!(puzzles), &want["puzzles"], "puzzles");
+    assert_same(&json!(build_plan(&report, &puzzles)), &want["plano"], "plano");
 }

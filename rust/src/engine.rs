@@ -65,27 +65,27 @@ pub fn parallel() -> usize {
     thread::available_parallelism().map_or(1, |n| (n.get() - 1).clamp(1, 8))
 }
 
-/// Avalia uma posição no próximo motor livre. `turn` diz quem passa à frente.
+/// Avalia uma posição no próximo motor livre, com as `lines` melhores linhas. `turn` diz quem passa à frente.
 /// Para interromper, basta soltar o futuro: o motor que estava na busca é encerrado, e outro abre quando fizer falta.
-pub async fn search(fen: &str, depth: u32, turn: &Turn) -> io::Result<Search> {
+pub async fn search(fen: &str, depth: u32, lines: u32, turn: &Turn) -> io::Result<Search> {
     // fora da linha da tela: na primeira vez, o portátil grava o motor no disco
     let path = PATH.get_or_try_init(async || tokio::task::spawn_blocking(engine_path).await.map_err(io::Error::other)?).await?;
-    search_with(path, fen, depth, turn).await
+    search_with(path, fen, depth, lines, turn).await
 }
 
-async fn search_with(path: &Path, fen: &str, depth: u32, turn: &Turn) -> io::Result<Search> {
+async fn search_with(path: &Path, fen: &str, depth: u32, lines: u32, turn: &Turn) -> io::Result<Search> {
     let _slot = QUEUE.wait(turn).await;
     let idle = IDLE.lock().expect("lista de motores").pop();
     let mut engine = match idle {
         Some(engine) => engine,
         None => Engine::start(path).await?,
     };
-    let result = match engine.analyse(fen, depth).await {
+    let result = match engine.analyse(fen, depth, lines).await {
         Ok(result) => result,
         Err(_) => {
             // caiu ou travou: mais uma tentativa, com um motor novo
             engine = Engine::start(path).await?;
-            engine.analyse(fen, depth).await?
+            engine.analyse(fen, depth, lines).await?
         }
     };
     IDLE.lock().expect("lista de motores").push(engine);
@@ -110,6 +110,8 @@ struct Engine {
     _child: Child, // kill_on_drop: o processo morre junto com o motor
     stdin: ChildStdin,
     out: Lines<BufReader<ChildStdout>>,
+    /// Quantas linhas ele está calculando
+    multipv: u32,
 }
 
 impl Engine {
@@ -122,10 +124,9 @@ impl Engine {
         let mut child = cmd.spawn()?;
         let stdin = child.stdin.take().expect("stdin em pipe");
         let out = BufReader::new(child.stdout.take().expect("stdout em pipe")).lines();
-        let mut engine = Self { _child: child, stdin, out };
+        let mut engine = Self { _child: child, stdin, out, multipv: 1 };
         let options = "setoption name Threads value 1
 setoption name Hash value 16
-setoption name MultiPV value 2
 isready";
         timeout(START_TIMEOUT, async {
             engine.send("uci").await?;
@@ -138,7 +139,11 @@ isready";
         Ok(engine)
     }
 
-    async fn analyse(&mut self, fen: &str, depth: u32) -> io::Result<Search> {
+    async fn analyse(&mut self, fen: &str, depth: u32, multipv: u32) -> io::Result<Search> {
+        if multipv != self.multipv {
+            self.send(&format!("setoption name MultiPV value {multipv}")).await?;
+            self.multipv = multipv;
+        }
         self.send(&format!("position fen {fen}\ngo depth {depth}")).await?;
         let mut lines: Vec<Line> = Vec::new();
         loop {
@@ -214,12 +219,12 @@ mod tests {
         let turn = &Turn::new();
         // mais interrupções que motores: nenhuma pode prender uma vaga
         for _ in 0..=parallel() {
-            assert!(timeout(Duration::from_millis(50), search_with(&path, "x", 99, turn)).await.is_err());
-            assert!(search_with(&path, "x", 1, turn).await.is_err());
+            assert!(timeout(Duration::from_millis(50), search_with(&path, "x", 99, 2, turn)).await.is_err());
+            assert!(search_with(&path, "x", 1, 2, turn).await.is_err());
         }
         // calado além do limite: desiste depois da segunda tentativa
-        assert_eq!(search_with(&path, "x", 99, turn).await.unwrap_err().to_string(), "o motor travou");
-        let r = search_with(&path, "x", 5, turn).await.unwrap();
+        assert_eq!(search_with(&path, "x", 99, 2, turn).await.unwrap_err().to_string(), "o motor travou");
+        let r = search_with(&path, "x", 5, 2, turn).await.unwrap();
         assert_eq!((r.bestmove.as_str(), r.lines[0].cp), ("e2e4", Some(7)));
         assert_eq!((QUEUE.free(), IDLE.lock().unwrap().len()), (parallel(), 1));
         fs::remove_file(&path).unwrap();

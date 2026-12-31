@@ -5,7 +5,8 @@ use std::{collections::HashMap, ops::ControlFlow};
 
 use crate::analysis::{Class, Eval, Summary};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Phase {
     Opening,
     Middlegame,
@@ -140,6 +141,10 @@ pub fn fen(pos: &Chess) -> String {
     Fen::from_position(pos, EnPassantMode::Legal).to_string()
 }
 
+pub fn from_fen(text: &str) -> Option<Chess> {
+    text.parse::<Fen>().ok()?.into_position(CastlingMode::Standard).ok()
+}
+
 /// Joga um lance UCI, se for legal.
 pub fn play_uci(pos: &mut Chess, uci: &str) -> Option<Move> {
     let m = uci.parse::<UciMove>().ok()?.to_move(pos).ok()?;
@@ -179,7 +184,7 @@ impl Visitor for PgnVisitor {
     fn begin_movetext(&mut self, headers: Headers) -> ControlFlow<Self::Output, Self::Movetext> {
         let start = match headers.get("FEN") {
             None => Chess::default(),
-            Some(f) => match f.parse::<Fen>().ok().and_then(|f| f.into_position(CastlingMode::Standard).ok()) {
+            Some(f) => match from_fen(f) {
                 Some(pos) => pos,
                 None => return ControlFlow::Break(Err("Posição inicial inválida no PGN.".into())),
             },

@@ -66,6 +66,30 @@ pub fn outcome_for(g: &RawGame, username: &str) -> Outcome {
     }
 }
 
+/// Como a derrota terminou
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LossReason {
+    Time,
+    Mate,
+    Resign,
+    Abandon,
+    Other,
+}
+
+/// `username`: quem perdeu, em minúsculas
+pub fn loss_reason(g: &RawGame, username: &str) -> LossReason {
+    let me = if g.white.username.to_lowercase() == username { &g.white } else { &g.black };
+    let lichess = g.platform.as_deref() == Some(Site::Lichess.key());
+    match (lichess, if lichess { g.status.as_deref().unwrap_or_default() } else { &me.result }) {
+        (true, "outoftime") | (false, "timeout") => LossReason::Time,
+        (true, "mate") | (false, "checkmated") => LossReason::Mate,
+        (true, "resign") | (false, "resigned") => LossReason::Resign,
+        (true, "timeout") | (false, "abandoned") => LossReason::Abandon,
+        _ => LossReason::Other,
+    }
+}
+
 /// Nome da abertura; no chess.com ele sai do endereço (".../openings/Italian-Game-3.Nf3" vira "Italian Game")
 pub fn opening_name(g: &RawGame) -> String {
     if let Some(name) = &g.opening_name {
@@ -83,7 +107,8 @@ pub fn opening_name(g: &RawGame) -> String {
 /// Partidas por vez na lista
 const PAGE: usize = 30;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Site {
     #[default]
     ChessCom,
