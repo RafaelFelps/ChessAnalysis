@@ -48,6 +48,7 @@
 }
 @layer base {
   * { @apply border-border; }
+  :root { color-scheme: dark; } /* barras de rolagem escuras no Windows */
   :focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
   body { @apply bg-background text-foreground; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
 }
