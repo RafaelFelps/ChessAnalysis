@@ -65,7 +65,7 @@ description: "Tarefas do port para Rust"
 - [X] T021 [US1] Ligar a análise com andamento, barra de avaliação, Resumo, gráfico e Lances em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
 - [X] T022 [US1] Navegação por botões e teclado, link da partida e Analisar novamente em `rust/src/ui/review.rs`
 - [X] T023 [US1] Instância única e aviso de WebView2 ausente em `rust/src/main.rs`
-- [ ] T024 [US1] Gerar o portátil de teste com motor embutido em `rust/src/engine.rs` e `.github/workflows/rust.yml`
+- [X] T024 [US1] Gerar o portátil de teste com motor embutido em `rust/src/engine.rs` e `.github/workflows/rust.yml`
 
 **Checkpoint**: Rafael testa o portátil no Windows
 
