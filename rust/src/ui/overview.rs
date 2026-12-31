@@ -19,14 +19,14 @@ use crate::{
     profile::{Example, Level, PHASES, RatingPoint, Report, Skill, Theme, Week},
 };
 
-/// Nome, peça, fundo e cor do texto
-const fn look(level: Level) -> (&'static str, &'static str, &'static str, &'static str) {
+/// Nome, fundo e cor do texto
+const fn look(level: Level) -> (&'static str, &'static str, &'static str) {
     match level {
-        Level::Bronze => ("Bronze", "/pieces/wP.svg", "#e0a070,#a8622f", "#2a1404"),
-        Level::Silver => ("Prata", "/pieces/wN.svg", "#e4e7ea,#9aa1a8", "#1d2024"),
-        Level::Gold => ("Ouro", "/pieces/wR.svg", "#f6cf57,#d09a14", "#2a1d00"),
-        Level::Platinum => ("Platina", "/pieces/wQ.svg", "#bfeee6,#5fb3a8", "#06231f"),
-        Level::Diamond => ("Diamante", "/pieces/wK.svg", "#c9dcff,#7a8ff0", "#0b1230"),
+        Level::Bronze => ("Bronze", "#e0a070,#a8622f", "#2a1404"),
+        Level::Silver => ("Prata", "#e4e7ea,#9aa1a8", "#1d2024"),
+        Level::Gold => ("Ouro", "#f6cf57,#d09a14", "#2a1d00"),
+        Level::Platinum => ("Platina", "#bfeee6,#5fb3a8", "#06231f"),
+        Level::Diamond => ("Diamante", "#c9dcff,#7a8ff0", "#0b1230"),
     }
 }
 
@@ -75,7 +75,7 @@ pub fn OverviewTab(report: Rc<Report>) -> Element {
 
 #[component]
 fn Hero(score: u32, skills: Vec<Skill>, strengths: Vec<String>, weaknesses: Vec<String>) -> Element {
-    let (name, piece, colors, ink) = look(Level::of(score));
+    let (name, colors, ink) = look(Level::of(score));
     let next = Level::next(score).map(|(level, n)| {
         format!("{} {n} {} para {}.", if n == 1 { "Falta" } else { "Faltam" }, if n == 1 { "ponto" } else { "pontos" }, look(level).0)
     });
@@ -96,10 +96,9 @@ fn Hero(score: u32, skills: Vec<Skill>, strengths: Vec<String>, weaknesses: Vec<
             }
             div { class: "w-full",
                 span {
-                    class: "inline-flex items-center gap-1.5 rounded-full py-0.5 pr-3.5 pl-1.5 text-[12.5px] font-bold tracking-wide uppercase",
+                    class: "inline-block rounded-full px-3.5 py-1 text-[12.5px] font-bold tracking-wide uppercase",
                     style: "background:linear-gradient(100deg,{colors});color:{ink}",
                     title: "Bronze até 39, Prata 40 a 59, Ouro 60 a 74, Platina 75 a 89, Diamante a partir de 90",
-                    img { class: "size-6", src: piece, alt: "" }
                     "Nível {name}"
                 }
                 h3 { class: "mt-2 text-[22px] font-bold", "Sua nota é {score}" }
