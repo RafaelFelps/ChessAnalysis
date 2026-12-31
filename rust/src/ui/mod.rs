@@ -54,10 +54,11 @@ enum Screen {
     Profile,
 }
 
-/// Teclas da tela da partida. Campos de texto e listas de opções continuam com as deles.
+/// Teclas da tela da partida. Campos de texto e menus abertos continuam com as deles.
 const KEYS: &str = "document.addEventListener('keydown', (e) => {
-  if (!document.getElementById('review') || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input, [data-name=Select]')) return;
-  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape', 'f', 'F'].includes(e.key)) return;
+  if (!document.getElementById('review') || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input')
+    || document.querySelector('[data-name=SelectContent][data-state=open]')) return;
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape', 'x', 'X', 'f', 'F'].includes(e.key)) return;
   e.preventDefault();
   dioxus.send(e.key);
 });

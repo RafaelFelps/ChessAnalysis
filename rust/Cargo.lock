@@ -38,6 +38,7 @@ version = "2.0.0-alpha.1"
 dependencies = [
  "chrono",
  "dioxus",
+ "futures-util",
  "percent-encoding",
  "pgn-reader",
  "reqwest",

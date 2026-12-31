@@ -1,4 +1,5 @@
 //! Avaliação das posições, classe de cada lance, precisão e rating estimado.
+use futures_util::stream::{self, StreamExt, TryStreamExt};
 use serde::{Deserialize, Serialize};
 use shakmaty::{ByColor, Chess, Color, Position};
 use std::io;
@@ -148,11 +149,7 @@ pub fn format_eval(ev: &Eval) -> String {
     }
 }
 
-pub async fn evaluate_position(
-    pos: &Chess,
-    depth: u32,
-    analyse: &mut impl AsyncFnMut(String, u32) -> io::Result<Search>,
-) -> io::Result<Eval> {
+pub async fn evaluate_position(pos: &Chess, depth: u32, analyse: &impl AsyncFn(String, u32) -> io::Result<Search>) -> io::Result<Eval> {
     let terminal = |win, cp| Eval { terminal: true, win, cp, ..Eval::default() };
     if pos.is_checkmate() {
         return Ok(terminal(pos.turn().fold_wb(0.0, 100.0), None));
@@ -178,25 +175,37 @@ pub async fn evaluate_position(
     })
 }
 
-/// Avalia todas as posições e preenche a partida. Para cancelar, basta soltar o futuro.
+/// Avalia todas as posições e preenche a partida, com até `parallel` pedidos ao motor de cada vez.
+/// Para cancelar, basta soltar o futuro.
 pub async fn analyze_game(
     game: &mut Game,
     depth: u32,
-    mut analyse: impl AsyncFnMut(String, u32) -> io::Result<Search>,
+    parallel: usize,
+    analyse: impl AsyncFn(String, u32) -> io::Result<Search>,
     mut progress: impl FnMut(usize, usize),
 ) -> io::Result<()> {
     let total = game.plies.len() + 1;
     let mut evals = Vec::with_capacity(total);
-    for i in 0..total {
-        let pos = i.checked_sub(1).map_or(&game.start, |i| &game.plies[i].after);
-        evals.push(evaluate_position(pos, depth, &mut analyse).await?);
-        progress(i + 1, total);
+    let mut waiting = stream::iter(std::iter::once(&game.start).chain(game.plies.iter().map(|p| &p.after)))
+        .map(|pos| evaluate_position(pos, depth, &analyse))
+        .buffered(parallel);
+    while let Some(eval) = waiting.next().await {
+        evals.push(eval?);
+        progress(evals.len(), total);
     }
+    drop(waiting);
     for i in 0..game.plies.len() {
         judge(&mut game.plies, i, &evals[i], &evals[i + 1]);
     }
-    for (i, ply) in game.plies.iter_mut().enumerate() {
-        find_brilliant(ply, &evals[i], &evals[i + 1], depth, &mut analyse).await?;
+    let brilliants: Vec<_> = stream::iter(game.plies.iter().zip(evals.windows(2)))
+        .map(|(ply, e)| find_brilliant(ply, &e[0], &e[1], depth, &analyse))
+        .buffered(parallel)
+        .try_collect()
+        .await?;
+    for (ply, b) in game.plies.iter_mut().zip(brilliants) {
+        if let Some(b) = b {
+            set_brilliant(ply, b);
+        }
     }
     finish(game, evals);
     Ok(())
@@ -222,20 +231,15 @@ fn finish(game: &mut Game, evals: Vec<Eval>) {
     game.summary = Some(ByColor::new_with(|c| summarize(game, c)));
 }
 
-/// Promove a "Brilhante" o lance bom que é um sacrifício com ideia.
-pub async fn find_brilliant(
-    ply: &mut Ply,
+/// O lance bom que é um sacrifício com ideia merece "Brilhante".
+async fn find_brilliant(
+    ply: &Ply,
     before: &Eval,
     after: &Eval,
     depth: u32,
-    analyse: &mut impl AsyncFnMut(String, u32) -> io::Result<Search>,
-) -> io::Result<()> {
-    if ply.cls().is_some_and(Class::may_be_brilliant)
-        && let Some(b) = brilliant::detect(ply, before, after, depth, analyse).await?
-    {
-        set_brilliant(ply, b);
-    }
-    Ok(())
+    analyse: &impl AsyncFn(String, u32) -> io::Result<Search>,
+) -> io::Result<Option<Brilliant>> {
+    if ply.cls().is_some_and(Class::may_be_brilliant) { brilliant::detect(ply, before, after, depth, analyse).await } else { Ok(None) }
 }
 
 fn set_brilliant(ply: &mut Ply, b: Brilliant) {

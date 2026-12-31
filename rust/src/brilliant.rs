@@ -48,7 +48,7 @@ async fn try_offer(
     ply: &Ply,
     w_after: f64,
     depth: u32,
-    analyse: &mut impl AsyncFnMut(String, u32) -> io::Result<Search>,
+    analyse: &impl AsyncFn(String, u32) -> io::Result<Search>,
 ) -> io::Result<Option<Offer>> {
     // A mais barata primeiro; no empate, a ordem de geração do chess.js (a8 a h1, cavalo a dama)
     let order = |m: &Move| {
@@ -82,7 +82,7 @@ pub async fn detect(
     before: &Eval,
     after: &Eval,
     depth: u32,
-    analyse: &mut impl AsyncFnMut(String, u32) -> io::Result<Search>,
+    analyse: &impl AsyncFn(String, u32) -> io::Result<Search>,
 ) -> io::Result<Option<Brilliant>> {
     let color = ply.color;
     let Some(j) = &ply.judged else { return Ok(None) };

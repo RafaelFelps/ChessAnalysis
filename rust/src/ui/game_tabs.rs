@@ -29,7 +29,7 @@ pub fn GameTabs() -> Element {
                     {
                         let on = current == Some(tab);
                         let status = short_status(tab);
-                        let opponent = tab.opponent();
+                        let (opponent, rating) = tab.opponent();
                         let (ready, pct) = match &*tab.status.read() {
                             Status::Done { seen, .. } => (!seen, None),
                             Status::Running { done, total, .. } => (false, Some(done * 100 / total)),
@@ -38,7 +38,7 @@ pub fn GameTabs() -> Element {
                         rsx! {
                             div {
                                 key: "{tab.raw.read().url}",
-                                class: "group relative -mb-px flex min-w-0 max-w-[230px] flex-1 items-center rounded-t-lg border border-b-0 text-[13px] transition-colors",
+                                class: "group relative -mb-px flex min-w-0 max-w-[260px] flex-1 items-center rounded-t-lg border border-b-0 text-[13px] transition-colors",
                                 class: if on { "border-border bg-background" } else { "border-transparent bg-white/5 hover:bg-white/10" },
                                 Button {
                                     class: "h-9 min-w-0 flex-1 justify-start rounded-none pr-1 pl-3 text-[13px] hover:bg-transparent active:scale-100 dark:hover:bg-transparent",
@@ -48,6 +48,8 @@ pub fn GameTabs() -> Element {
                                     onclick: move |_| state.show_tab(i),
                                     if ready { Check { class: "size-4 text-primary" } }
                                     span { class: if on { "truncate" } else { "truncate text-muted-foreground" }, "vs {opponent}" }
+                                    // fora do nome, para um nome comprido não esconder o rating
+                                    if let Some(rating) = rating { span { class: "font-normal text-muted-foreground", "({rating})" } }
                                     if !status.is_empty() { b { class: "ml-auto text-primary tabular-nums", "{status}" } }
                                 }
                                 Button {

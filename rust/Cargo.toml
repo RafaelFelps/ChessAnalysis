@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 dioxus = { version = "0.7", default-features = false, features = ["desktop", "launch", "macro", "html", "signals", "hooks", "document"] }
+futures-util = { version = "0.3", default-features = false }
 percent-encoding = "2"
 pgn-reader = "0.30"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "http2", "charset"] }

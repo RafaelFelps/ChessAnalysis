@@ -8,7 +8,7 @@ use super::{
     components::{button::*, card::*, icons::*, progress::Progress, table::*, tabs::*},
     moves::{At, Moves},
     site_name,
-    state::{Open, State, Status, engine_name},
+    state::{Open, State, Status},
 };
 use crate::{
     analysis::{Class, Eval, Summary, estimate_rating, fixed, format_eval},
@@ -74,11 +74,11 @@ pub fn Review(open: Open) -> Element {
                 }
                 PlayerBar { game, color: !top, ply: base }
                 div { class: "mt-2.5 ml-[34px] grid grid-cols-5 gap-1.5",
-                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Início (Home)", aria_label: "Início", onclick: move |_| at.set(At::Game(0)), ChevronFirst {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Início (↑ ou Home)", aria_label: "Início", onclick: move |_| at.set(At::Game(0)), ChevronFirst {} }
                     Button { class: nav, variant: ButtonVariant::Secondary, title: "Anterior (←)", aria_label: "Anterior", onclick: move |_| open.step(false), ChevronLeft {} }
                     Button { class: nav, variant: ButtonVariant::Secondary, title: "Próximo (→)", aria_label: "Próximo", onclick: move |_| open.step(true), ChevronRight {} }
-                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Fim (End)", aria_label: "Fim", onclick: move |_| open.go_to_end(), ChevronLast {} }
-                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Girar tabuleiro (F)", aria_label: "Girar tabuleiro", onclick: move |_| flipped.toggle(), ArrowUpDown {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Fim (↓ ou End)", aria_label: "Fim", onclick: move |_| open.go_to_end(), ChevronLast {} }
+                    Button { class: nav, variant: ButtonVariant::Secondary, title: "Girar tabuleiro (X ou F)", aria_label: "Girar tabuleiro", onclick: move |_| flipped.toggle(), ArrowUpDown {} }
                 }
             }
             Card { class: "gap-3 p-3.5",
@@ -136,7 +136,7 @@ fn ProgressCard(open: Open) -> Element {
         Status::Loading => ("Carregando o Stockfish…".to_string(), Some((0, 1))),
         Status::Running { done, total, depth, seconds_left } => {
             let left = seconds_left.map_or(String::new(), |s| format!(" · ~{s}s restantes"));
-            (format!("Analisando posição {done} de {total} (profundidade {depth} · {}){left}", engine_name()), Some((*done, *total)))
+            (format!("Analisando posição {done} de {total} (profundidade {depth} · Stockfish 19){left}"), Some((*done, *total)))
         }
         Status::Stopped(why) => (why.clone(), None),
     };

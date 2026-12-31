@@ -99,7 +99,7 @@ async fn calculo_igual_ao_do_javascript() {
         }
         let analyse =
             async |fen: String, _| motor.get(&fen).cloned().ok_or_else(|| io::Error::other(format!("o JavaScript não pediu {fen}")));
-        analyze_game(&mut g, depth, analyse, |_, _| {}).await.unwrap();
+        analyze_game(&mut g, depth, 4, analyse, |_, _| {}).await.unwrap();
         let got = json!({
             "url": raw.url, "opening": g.opening, "baseTime": g.base_time,
             "evals": g.evals.iter().map(|e| {

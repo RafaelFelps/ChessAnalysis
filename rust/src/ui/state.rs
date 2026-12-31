@@ -5,8 +5,7 @@ use dioxus::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 use shakmaty::Color;
-use std::{cell::LazyCell, io, thread, time::Instant};
-use tokio::sync::Mutex;
+use std::{cell::LazyCell, time::Instant};
 
 use super::{
     Screen,
@@ -14,7 +13,7 @@ use super::{
 };
 use crate::{
     analysis::analyze_game,
-    engine::{Engine, Search, engine_path},
+    engine::{parallel, search},
     game::{Game, parse_game},
     sources::{Account, RawGame, opening_name},
     store::{Shop, Store, data_dir},
@@ -147,14 +146,14 @@ impl State {
                 let left = started.elapsed().as_secs_f64() / done as f64 * (total - done) as f64;
                 open.status.set(Status::Running { done, total, depth, seconds_left: (done > 2).then_some(left.round() as u64) });
             };
-            let result = analyze_game(&mut game, depth, async |fen, depth| search(&fen, depth).await, progress).await;
+            let result = analyze_game(&mut game, depth, parallel(), async |fen, depth| search(&fen, depth).await, progress).await;
             open.task.set(None);
             match result {
                 Ok(()) => {
                     let seconds = started.elapsed().as_secs_f64().round();
                     open.game.set(game);
                     let seen = self.current() == Some(open);
-                    open.status.set(Status::Done { info: format!("{} · profundidade {depth} · {seconds}s", engine_name()), seen });
+                    open.status.set(Status::Done { info: format!("Stockfish 19 · profundidade {depth} · {seconds}s"), seen });
                 }
                 Err(e) => open.status.set(Status::Stopped(format!("Falha na análise: {e}"))),
             }
@@ -163,9 +162,11 @@ impl State {
 }
 
 impl Open {
-    pub fn opponent(&self) -> String {
+    /// Nome e rating do adversário; o rating pode faltar
+    pub fn opponent(&self) -> (String, Option<f64>) {
         let raw = self.raw.read();
-        self.me.fold_wb(&raw.black, &raw.white).username.clone()
+        let side = self.me.fold_wb(&raw.black, &raw.white);
+        (side.username.clone(), side.rating)
     }
 
     pub fn stop(mut self) {
@@ -208,8 +209,8 @@ impl Open {
         match key {
             "ArrowLeft" => self.step(false),
             "ArrowRight" => self.step(true),
-            "Home" => self.at.set(At::Game(0)),
-            "End" => self.go_to_end(),
+            "Home" | "ArrowUp" => self.at.set(At::Game(0)),
+            "End" | "ArrowDown" => self.go_to_end(),
             "Escape" => {
                 let (at, base) = (*self.at.peek(), self.line.peek().as_ref().map(|l| l.base));
                 if let (At::Line(_), Some(base)) = (at, base) {
@@ -230,35 +231,6 @@ fn build_game(raw: &RawGame) -> Result<Game, String> {
         game.headers.insert("Termination".into(), t.clone());
     }
     Ok(game)
-}
-
-// ---------- motor ----------
-
-// shortcut: um motor para todas as partidas, que se revezam posição a posição; a fila com prioridade é a T030
-static ENGINE: Mutex<Option<Engine>> = Mutex::const_new(None);
-
-async fn search(fen: &str, depth: u32) -> io::Result<Search> {
-    let mut slot = ENGINE.lock().await;
-    if slot.is_none() {
-        // na primeira vez, o portátil grava o motor no disco: fora da linha da tela, para não travar
-        let path = tokio::task::spawn_blocking(engine_path).await.map_err(io::Error::other)??;
-        *slot = Some(Engine::start(&path, threads(), 2, 64).await?);
-    }
-    let result = slot.as_mut().expect("motor iniciado").analyse(fen, depth).await;
-    if result.is_err() {
-        *slot = None; // o motor caiu: o próximo pedido abre outro
-    }
-    result
-}
-
-/// Deixa um núcleo livre para a tela
-fn threads() -> usize {
-    thread::available_parallelism().map_or(1, |n| (n.get() - 1).clamp(1, 8))
-}
-
-pub fn engine_name() -> String {
-    let n = threads();
-    format!("Stockfish 19, {n} thread{}", if n == 1 { "" } else { "s" })
 }
 
 // ---------- preferências ----------

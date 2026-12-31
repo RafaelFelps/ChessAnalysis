@@ -3,10 +3,13 @@ use std::{
     env, fs, io,
     path::{Path, PathBuf},
     process::Stdio,
+    sync::{LazyLock, Mutex},
+    thread,
     time::Duration,
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::sync::{OnceCell, Semaphore};
 
 const START_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -17,7 +20,7 @@ const EMBEDDED: Option<&[u8]> = Some(include_bytes!(env!("STOCKFISH_BIN")));
 const EMBEDDED: Option<&[u8]> = None;
 
 /// Onde está o Stockfish: na variável `STOCKFISH`, embutido no portátil ou ao lado do app
-pub fn engine_path() -> io::Result<PathBuf> {
+fn engine_path() -> io::Result<PathBuf> {
     if let Some(path) = env::var_os("STOCKFISH") {
         return Ok(path.into());
     }
@@ -44,6 +47,39 @@ fn extract(bytes: &[u8], path: &Path) -> io::Result<()> {
     fs::rename(&partial, path)
 }
 
+// ---------- motores ----------
+// Vários motores de uma thread, cada um numa posição. Em buscas de profundidade fixa, um motor com várias threads
+// leva quase o mesmo tempo que um com uma só; dividir as posições é que usa o processador inteiro.
+
+static SLOTS: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(parallel()));
+static IDLE: Mutex<Vec<Engine>> = Mutex::new(Vec::new());
+static PATH: OnceCell<PathBuf> = OnceCell::const_new();
+
+/// Quantos motores trabalham ao mesmo tempo. Deixa um núcleo livre para a tela.
+pub fn parallel() -> usize {
+    thread::available_parallelism().map_or(1, |n| (n.get() - 1).clamp(1, 8))
+}
+
+/// Avalia uma posição no próximo motor livre. Quem pede primeiro é atendido primeiro.
+/// Para interromper, basta soltar o futuro: o motor que estava na busca é encerrado, e outro abre quando fizer falta.
+pub async fn search(fen: &str, depth: u32) -> io::Result<Search> {
+    // fora da linha da tela: na primeira vez, o portátil grava o motor no disco
+    let path = PATH.get_or_try_init(async || tokio::task::spawn_blocking(engine_path).await.map_err(io::Error::other)?).await?;
+    search_with(path, fen, depth).await
+}
+
+async fn search_with(path: &Path, fen: &str, depth: u32) -> io::Result<Search> {
+    let _slot = SLOTS.acquire().await.map_err(io::Error::other)?;
+    let idle = IDLE.lock().expect("lista de motores").pop();
+    let mut engine = match idle {
+        Some(engine) => engine,
+        None => Engine::start(path).await?,
+    };
+    let result = engine.analyse(fen, depth).await?;
+    IDLE.lock().expect("lista de motores").push(engine);
+    Ok(result)
+}
+
 /// Uma linha do MultiPV, do ponto de vista de quem joga.
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize)]
 pub struct Line {
@@ -58,15 +94,14 @@ pub struct Search {
     pub bestmove: String,
 }
 
-pub struct Engine {
+struct Engine {
     _child: Child, // kill_on_drop: o processo morre junto com o motor
     stdin: ChildStdin,
     out: Lines<BufReader<ChildStdout>>,
-    searching: bool,
 }
 
 impl Engine {
-    pub async fn start(path: &Path, threads: usize, multi_pv: usize, hash_mb: usize) -> io::Result<Self> {
+    async fn start(path: &Path) -> io::Result<Self> {
         let mut cmd = Command::new(path);
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
         #[cfg(windows)]
@@ -74,14 +109,15 @@ impl Engine {
         let mut child = cmd.spawn()?;
         let stdin = child.stdin.take().expect("stdin em pipe");
         let out = BufReader::new(child.stdout.take().expect("stdout em pipe")).lines();
-        let mut engine = Self { _child: child, stdin, out, searching: false };
-        let options = format!(
-            "setoption name Threads value {threads}\nsetoption name Hash value {hash_mb}\nsetoption name MultiPV value {multi_pv}\nisready"
-        );
+        let mut engine = Self { _child: child, stdin, out };
+        let options = "setoption name Threads value 1
+setoption name Hash value 16
+setoption name MultiPV value 2
+isready";
         tokio::time::timeout(START_TIMEOUT, async {
             engine.send("uci").await?;
             engine.until("uciok").await?;
-            engine.send(&options).await?;
+            engine.send(options).await?;
             engine.until("readyok").await
         })
         .await
@@ -89,19 +125,12 @@ impl Engine {
         Ok(engine)
     }
 
-    /// Para interromper, basta soltar o futuro: a próxima busca manda parar a que ficou no meio.
-    pub async fn analyse(&mut self, fen: &str, depth: u32) -> io::Result<Search> {
-        if self.searching {
-            self.send("stop").await?;
-            self.until("bestmove").await?;
-        }
-        self.searching = true;
+    async fn analyse(&mut self, fen: &str, depth: u32) -> io::Result<Search> {
         self.send(&format!("position fen {fen}\ngo depth {depth}")).await?;
         let mut lines: Vec<Line> = Vec::new();
         loop {
             let text = self.next().await?;
             if let Some(rest) = text.strip_prefix("bestmove ") {
-                self.searching = false;
                 return Ok(Search { lines, bestmove: rest.split(' ').next().unwrap_or_default().into() });
             }
             if let Some((n, line)) = parse_info(&text) {
@@ -161,21 +190,22 @@ mod tests {
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
-    /// Motor de mentira: profundidade 99 só responde ao "stop"; profundidade 1 encerra o processo.
+    /// Motor de mentira: na profundidade 99 ele nunca responde; na 1, ele cai.
     #[cfg(unix)]
     #[tokio::test]
-    async fn interrompe_a_busca_e_percebe_a_queda() {
-        use std::os::unix::fs::PermissionsExt;
-        let path = std::env::temp_dir().join(format!("motor-falso-{}", std::process::id()));
-        let script = "#!/bin/sh\nwhile read -r l; do case \"$l\" in uci) echo uciok;; isready) echo readyok;; stop) echo 'bestmove a1a1';;\n'go depth 99') ;; 'go depth 1') exit;; go*) echo 'info multipv 1 score cp 7 pv e2e4'; echo 'bestmove e2e4 ponder e7e5';; esac; done\n";
-        std::fs::write(&path, script).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut engine = Engine::start(&path, 1, 2, 16).await.unwrap();
-        std::fs::remove_file(&path).unwrap();
+    async fn segue_funcionando_depois_de_interromper_e_de_cair() {
+        let path = env::temp_dir().join(format!("motor-falso-{}", std::process::id()));
+        let script = "#!/bin/sh\nwhile read -r l; do case \"$l\" in uci) echo uciok;; isready) echo readyok;; 'go depth 99') ;; 'go depth 1') exit;;\ngo*) echo 'info multipv 1 score cp 7 pv e2e4'; echo 'bestmove e2e4 ponder e7e5';; esac; done\n";
+        extract(script.as_bytes(), &path).unwrap();
 
-        assert!(tokio::time::timeout(Duration::from_millis(50), engine.analyse("x", 99)).await.is_err());
-        let r = engine.analyse("x", 5).await.unwrap();
+        // mais interrupções que motores: nenhuma pode prender uma vaga
+        for _ in 0..=parallel() {
+            assert!(tokio::time::timeout(Duration::from_millis(50), search_with(&path, "x", 99)).await.is_err());
+            assert!(search_with(&path, "x", 1).await.is_err());
+        }
+        let r = search_with(&path, "x", 5).await.unwrap();
         assert_eq!((r.bestmove.as_str(), r.lines[0].cp), ("e2e4", Some(7)));
-        assert!(engine.analyse("x", 1).await.is_err());
+        assert_eq!((SLOTS.available_permits(), IDLE.lock().unwrap().len()), (parallel(), 1));
+        fs::remove_file(&path).unwrap();
     }
 }

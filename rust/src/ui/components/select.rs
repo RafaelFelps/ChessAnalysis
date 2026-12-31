@@ -155,13 +155,17 @@ pub fn SelectContent(
                 const onClickOutside = (e) => {{
                     if (!content.contains(e.target) && !trigger.contains(e.target)) close();
                 }};
-                trigger.addEventListener('click', (e) => {{
-                    e.stopPropagation();
+                trigger.addEventListener('click', () => {{
                     if (isOpen) close(); else open();
                 }});
                 content.querySelectorAll('[data-select-option]').forEach(opt => {{
                     opt.addEventListener('click', () => close());
                 }});
+                // perder o foco fecha: pelo teclado (Tab) ou trocando de janela
+                content.parentElement.addEventListener('focusout', (e) => {{
+                    if (isOpen && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close();
+                }});
+                window.addEventListener('blur', () => {{ if (isOpen) close(); }});
                 document.addEventListener('keydown', (e) => {{
                     if (e.key === 'Escape' && isOpen) {{ e.preventDefault(); close(); }}
                 }});
