@@ -50,12 +50,9 @@ pub fn Setup(onopen: EventHandler<()>) -> Element {
                 Card { class: "gap-4 p-4",
                     div { role: "group", "aria-label": "Quais ritmos analisar?",
                         p { class: "mb-2 font-semibold", "Quais ritmos analisar?" }
-                        div { class: "flex flex-wrap gap-x-5 gap-y-2",
+                        div { class: "flex flex-wrap gap-2",
                             for (i, (name, n)) in [("Bullet", "864"), ("Blitz", "2.479"), ("Rápida", "717")].into_iter().enumerate() {
-                                label { key: "{name}", class: "flex cursor-pointer items-center gap-2 text-sm",
-                                    Checkbox { class: "border-muted-foreground", checked: speeds()[i], aria_label: name, on_change: move |on| speeds.write()[i] = on }
-                                    "{name}" small { class: "text-muted-foreground", "{n}" }
-                                }
+                                super::Pill { key: "{name}", active: speeds()[i], onclick: move |_| { let on = speeds()[i]; speeds.write()[i] = !on; }, "{name}" small { class: "font-normal opacity-75", "{n}" } }
                             }
                         }
                     }

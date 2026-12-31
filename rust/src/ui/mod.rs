@@ -136,7 +136,7 @@ fn ClassIcon(cls: Class, #[props(default = "size-5 text-[10px]")] size: &'static
     }
 }
 
-/// Escolha única em forma de cápsula (site, ritmo)
+/// Opção em forma de cápsula
 #[component]
 fn Pill(active: bool, onclick: EventHandler<MouseEvent>, children: Element) -> Element {
     rsx! {
