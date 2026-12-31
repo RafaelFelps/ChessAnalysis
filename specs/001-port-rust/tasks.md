@@ -47,6 +47,7 @@ description: "Tarefas do port para Rust"
 - [X] T015 [P] Montar a tela da partida, abas Resumo e Lances, em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
 - [X] T016 [P] Montar a aba Perfil e as cinco abas do relatório em `rust/src/ui/profile.rs`
 - [X] T017 Enviar ao Rafael as imagens das telas ao lado das atuais
+- [ ] T051 Deixar mais visível a mudança de cor dos botões ao passar o mouse, em `rust/src/ui/components/button.rs`, e pôr o mesmo fade nas barras do perfil, nas semanas do plano (`rust/src/ui/profile.rs`) e nos lances das variantes (`rust/src/ui/moves.rs`)
 
 **PARADA**: as fases seguintes esperam a aprovação do visual
 
