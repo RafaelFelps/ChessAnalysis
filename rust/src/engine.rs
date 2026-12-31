@@ -10,8 +10,11 @@ use std::{
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::{OnceCell, Semaphore};
+use tokio::time::timeout;
 
 const START_TIMEOUT: Duration = Duration::from_secs(30);
+/// Buscando, o Stockfish escreve o tempo todo; calado por tanto tempo, ele travou
+const SILENCE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 60 });
 
 /// O executável do motor, embutido no portátil. `STOCKFISH_BIN` aponta para ele ao compilar.
 #[cfg(feature = "portatil")]
@@ -75,7 +78,14 @@ async fn search_with(path: &Path, fen: &str, depth: u32) -> io::Result<Search> {
         Some(engine) => engine,
         None => Engine::start(path).await?,
     };
-    let result = engine.analyse(fen, depth).await?;
+    let result = match engine.analyse(fen, depth).await {
+        Ok(result) => result,
+        Err(_) => {
+            // caiu ou travou: mais uma tentativa, com um motor novo
+            engine = Engine::start(path).await?;
+            engine.analyse(fen, depth).await?
+        }
+    };
     IDLE.lock().expect("lista de motores").push(engine);
     Ok(result)
 }
@@ -114,7 +124,7 @@ impl Engine {
 setoption name Hash value 16
 setoption name MultiPV value 2
 isready";
-        tokio::time::timeout(START_TIMEOUT, async {
+        timeout(START_TIMEOUT, async {
             engine.send("uci").await?;
             engine.until("uciok").await?;
             engine.send(options).await?;
@@ -129,7 +139,7 @@ isready";
         self.send(&format!("position fen {fen}\ngo depth {depth}")).await?;
         let mut lines: Vec<Line> = Vec::new();
         loop {
-            let text = self.next().await?;
+            let text = timeout(SILENCE, self.next()).await.map_err(|_| io::Error::other("o motor travou"))??;
             if let Some(rest) = text.strip_prefix("bestmove ") {
                 return Ok(Search { lines, bestmove: rest.split(' ').next().unwrap_or_default().into() });
             }
@@ -200,9 +210,11 @@ mod tests {
 
         // mais interrupções que motores: nenhuma pode prender uma vaga
         for _ in 0..=parallel() {
-            assert!(tokio::time::timeout(Duration::from_millis(50), search_with(&path, "x", 99)).await.is_err());
+            assert!(timeout(Duration::from_millis(50), search_with(&path, "x", 99)).await.is_err());
             assert!(search_with(&path, "x", 1).await.is_err());
         }
+        // calado além do limite: desiste depois da segunda tentativa
+        assert_eq!(search_with(&path, "x", 99).await.unwrap_err().to_string(), "o motor travou");
         let r = search_with(&path, "x", 5).await.unwrap();
         assert_eq!((r.bestmove.as_str(), r.lines[0].cp), ("e2e4", Some(7)));
         assert_eq!((SLOTS.available_permits(), IDLE.lock().unwrap().len()), (parallel(), 1));
