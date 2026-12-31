@@ -393,13 +393,26 @@ fn EvalGraph(game: ReadSignal<Game>, at: Signal<At>) -> Element {
     let x = |i: usize| i as f64 / n as f64 * 100.0;
     let points: String = g.evals.iter().enumerate().map(|(i, e)| format!("{i},{} ", 100.0 - e.win)).collect();
     let mut width = use_signal(|| 1.0);
-    let current = if let At::Game(k) = at() { x(k) } else { -1.0 };
+    let mut hover = use_signal(|| None::<usize>);
+    let under = move |e: &MouseEvent| ((e.element_coordinates().x / width() * n as f64).round() as usize).min(n);
+    // (posição na partida, "12. Nf3 · +0.35") sob o mouse
+    let pointed = hover().and_then(|k| {
+        let label = k.checked_sub(1).map_or("Início".into(), |i| g.plies[i].label());
+        Some((k, format!("{label} · {}", format_eval(g.evals.get(k)?))))
+    });
     rsx! {
         div {
             class: "relative mb-4 h-[90px] cursor-pointer overflow-hidden rounded-md bg-[#403e3a]",
-            title: "Clique para ir ao lance",
+            "aria-label": "Gráfico da avaliação: clique para ir ao lance",
+            onmousemove: move |e| {
+                let k = Some(under(&e));
+                if *hover.peek() != k {
+                    hover.set(k);
+                }
+            },
+            onmouseleave: move |_| hover.set(None),
             onresize: move |e| if let Ok(size) = e.get_border_box_size() { width.set(size.width) },
-            onclick: move |e| at.set(At::Game(((e.element_coordinates().x / width() * n as f64).round() as usize).min(n))),
+            onclick: move |e| at.set(At::Game(under(&e))),
             svg { class: "pointer-events-none block size-full", view_box: "0 0 {n} 100", preserve_aspect_ratio: "none",
                 polygon { points: "0,100 {points}{n},100", fill: "#f2f2f2" }
                 line { x1: "0", y1: "50", x2: "{n}", y2: "50", stroke: "#888", stroke_width: "0.6", "vector-effect": "non-scaling-stroke", stroke_dasharray: "3 3" }
@@ -413,7 +426,16 @@ fn EvalGraph(game: ReadSignal<Game>, at: Signal<At>) -> Element {
                     }
                 }
             }
-            span { class: "pointer-events-none absolute inset-y-0 w-0.5 bg-white/50", style: "left:{current}%" }
+            if let At::Game(k) = at() { span { class: "pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[#8a8781]", style: "left:{x(k)}%" } }
+            if let Some((k, text)) = pointed {
+                span { class: "pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-primary", style: "left:{x(k)}%" }
+                span {
+                    class: "pointer-events-none absolute top-1 rounded bg-background/90 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums",
+                    // do lado com mais espaço
+                    style: if x(k) < 50.0 { "left:calc({x(k)}% + 6px);right:auto" } else { "left:auto;right:calc({100.0 - x(k)}% + 6px)" },
+                    "{text}"
+                }
+            }
         }
     }
 }
