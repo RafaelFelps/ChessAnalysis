@@ -29,10 +29,14 @@ struct TabsListCtx {
 pub fn Tabs(
     #[props(into, optional)] class: Option<String>,
     #[props(into, optional)] default_value: Option<String>,
+    /// A aba escolhida guardada fora daqui
+    #[props(optional)]
+    active: Option<Signal<String>>,
     #[props(default = TabsOrientation::Horizontal)] orientation: TabsOrientation,
     children: Element,
 ) -> Element {
-    let active = use_signal(|| default_value.unwrap_or_default());
+    let own = use_signal(|| default_value.unwrap_or_default());
+    let active = active.unwrap_or(own);
     provide_context(TabsCtx { active });
 
     let is_horizontal = orientation == TabsOrientation::Horizontal;

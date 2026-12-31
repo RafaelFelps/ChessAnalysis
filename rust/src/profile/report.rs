@@ -221,8 +221,9 @@ pub fn build_report(games: &[Digest]) -> Report {
 
 // ---------- derrotas ----------
 
+type CauseTest = fn(&Digest) -> bool;
 /// Cada derrota entra na primeira causa que servir, então a soma fecha com o total
-const CAUSES: [(&str, fn(&Digest) -> bool); 9] = {
+const CAUSES: [(&str, CauseTest); 9] = {
     use LossReason::{Abandon, Resign, Time};
     [
         ("No tempo, com posição ganha", |g| g.reason == Some(Time) && g.final_win >= WON),

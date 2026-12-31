@@ -1,20 +1,25 @@
 //! Aba Perfil: escolha das partidas e as cinco abas do relatório.
 use dioxus::prelude::*;
-use shakmaty::{CastlingMode, Chess, fen::Fen};
+use shakmaty::{CastlingMode, Move};
+use std::{cmp::Reverse, rc::Rc, time::Duration};
 
 use super::{
     Heading, Headline, PhaseBar, SiteChoice,
     board::{Arrow, Board, GREEN, RED},
     components::{button::*, card::*, checkbox::Checkbox, collapsible::*, icons::*, input::*, progress::Progress, table::*, tabs::*},
-    date, plural, site_name, time_class,
+    date, plural,
+    profile_state::{Choice, PUZZLES, Player, ProfileState},
+    state::{State, last_nick},
+    time_class,
 };
 use crate::{
     analysis::fixed,
-    profile::{Example, GameError, Opening, Puzzle, Report, Saved, Week},
-    sources::Site,
+    game::{Ply, from_fen},
+    profile::{Example, GameError, Opening, Puzzle, Report, Week},
 };
 
 const MUTED: &str = "text-[13px] text-muted-foreground";
+const PHASES: [&str; 3] = ["Abertura", "Meio-jogo", "Final"];
 const ROW: &str = "w-full cursor-pointer rounded-lg bg-secondary px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent";
 
 fn classes(list: &[String]) -> String {
@@ -24,55 +29,70 @@ fn classes(list: &[String]) -> String {
 // ---------- escolha das partidas ----------
 
 #[component]
-pub fn Setup(onopen: EventHandler<()>) -> Element {
-    let site = use_signal(Site::default);
-    let mut speeds = use_signal(|| [true, true, true]);
-    let mut running = use_signal(|| false);
+pub fn Setup() -> Element {
+    let profile = use_context::<ProfileState>();
+    let ProfileState { site, player, job, list, error, .. } = profile;
+    // como na busca de partidas: o que é digitado nunca volta para o campo
+    let mut saved = use_signal(String::new);
+    let mut typed = use_signal(String::new);
+    let mut busy = use_signal(|| false);
+    use_effect(move || {
+        let nick = last_nick(site());
+        saved.set(nick.clone());
+        typed.set(nick);
+    });
+    let nick = move || typed.read().trim().to_lowercase();
+    // a escolha some se o nick ou o site mudar
+    let found = player().filter(|p| p.site == site() && p.nick == nick());
+    let find = move |e: FormEvent| {
+        e.prevent_default();
+        if !nick().is_empty() && !busy() && job.peek().is_none() {
+            busy.set(true);
+            spawn(async move {
+                profile.find(site(), nick()).await;
+                busy.set(false);
+            });
+        }
+    };
     rsx! {
         div { class: "mx-auto max-w-[720px]",
-            p { class: "mb-3 rounded-lg border-l-4 border-l-[#f0c02e] bg-secondary px-3 py-2.5 text-sm", "Esta aba ainda mostra dados de exemplo. A análise do seu perfil entra na fase 7." }
             h1 { class: "mt-3 mb-2 text-[28px] leading-tight font-bold", "Análise de perfil" }
             p { class: "text-muted-foreground",
                 "Analisa suas últimas partidas nos ritmos que você escolher e mostra por que você perde, quais erros repete, seu estilo de jogo, um plano de 30 dias e puzzles tirados dos seus próprios erros."
             }
             div { class: "mt-5", SiteChoice { site } }
-            div { class: "mt-3.5 mb-4 flex gap-2",
-                Input { class: "h-12 bg-card md:text-base", placeholder: "Seu nick", value: "exemplo", disabled: running() }
-                Button { class: "h-12 px-5 text-[15px] font-bold", disabled: running(), "Continuar" }
+            form { class: "mt-3.5 mb-4 flex gap-2", onsubmit: find,
+                Input { class: "h-12 bg-card md:text-base", placeholder: "Seu nick no {site().name()}", required: true, value: saved(), disabled: job.read().is_some(), oninput: move |e: FormEvent| typed.set(e.value()) }
+                Button { class: "h-12 px-5 text-[15px] font-bold", button_type: "submit", disabled: busy() || job.read().is_some(), if busy() { "Buscando…" } else { "Continuar" } }
             }
-            if running() {
+            if !error.read().is_empty() { p { class: "mb-4 text-[#ff7769]", role: "alert", "{error}" } }
+            if let Some(job) = job() {
                 Card { class: "gap-2 p-4",
                     div { class: "flex items-center justify-between gap-3",
-                        span { class: "text-muted-foreground", "Analisando partidas: 18 de 50 · cerca de 40 s restantes" }
-                        Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| running.set(false), "Parar" }
+                        span { class: "text-muted-foreground tabular-nums", "{job.text}" }
+                        Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| profile.stop(), "Parar" }
                     }
-                    Progress { class: "bg-background", value: 18.0, max: 50.0 }
+                    Progress { class: "bg-background", value: job.done as f64, max: job.total as f64 }
                     p { class: MUTED, "Você pode parar quando quiser: as partidas já analisadas ficam salvas e não são refeitas." }
                 }
             } else {
-                Card { class: "gap-4 p-4",
-                    div { role: "group", "aria-label": "Quais ritmos analisar?",
-                        p { class: "mb-2 font-semibold", "Quais ritmos analisar?" }
-                        div { class: "flex flex-wrap gap-2",
-                            for (i, (name, n)) in [("Bullet", "864"), ("Blitz", "2.479"), ("Rápida", "717")].into_iter().enumerate() {
-                                super::Pill { key: "{name}", active: speeds()[i], onclick: move |_| { let on = speeds()[i]; speeds.write()[i] = !on; }, span { "{name} " small { class: "font-normal opacity-75", "{n}" } } }
+                if let Some(player) = found { Options { key: "{player.site.key()}{player.nick}", player } }
+                if !list.read().is_empty() {
+                    Heading { "Análises salvas" }
+                    for r in list() {
+                        {
+                            let (id, open_id) = (r.id(), r.id());
+                            rsx! {
+                                div { key: "{r.id()}", class: "mb-1.5 flex gap-1.5",
+                                    button { r#type: "button", class: ROW, onclick: move |_| profile.open_saved(&open_id),
+                                        b { "{r.username}" } " · {r.site.name()} · {classes(&r.classes)}"
+                                        small { class: "block text-muted-foreground", {plural(r.games, "partida", "partidas")} " · {date(r.created_at, false)}" }
+                                    }
+                                    DeleteButton { class: "h-auto", label: "Apagar", ondelete: move |()| profile.delete(&id) }
+                                }
                             }
                         }
                     }
-                    Choice { legend: "Quantas partidas?", options: &["Últimas 50", "Últimas 100", "Últimas 300"], start: 2 }
-                    Choice { legend: "Profundidade", options: &["Rápida", "Normal", "Profunda"], start: 1 }
-                    div { Button { class: "h-11 px-5 text-[15px] font-bold", onclick: move |_| running.set(true), "Analisar perfil" } }
-                    p { class: MUTED,
-                        "Com mais de um ritmo marcado, são as últimas partidas somando todos eles. A primeira análise leva alguns minutos; as próximas só avaliam as partidas novas."
-                    }
-                }
-                Heading { "Análises salvas" }
-                div { class: "flex gap-1.5",
-                    button { r#type: "button", class: ROW, onclick: move |_| onopen.call(()),
-                        b { "exemplo" } " · chess.com · Bullet + Blitz + Rápida"
-                        small { class: "block text-muted-foreground", "50 partidas · 30 de dez. de 2026" }
-                    }
-                    Button { class: "h-auto", variant: ButtonVariant::Outline, size: ButtonSize::Sm, "Apagar" }
                 }
             }
         }
@@ -80,16 +100,91 @@ pub fn Setup(onopen: EventHandler<()>) -> Element {
 }
 
 #[component]
-fn Choice(legend: &'static str, options: &'static [&'static str], start: usize) -> Element {
-    let mut chosen = use_signal(|| start);
+fn Options(player: Player) -> Element {
+    let profile = use_context::<ProfileState>();
+    // começa com o ritmo mais jogado; no empate, o mais rápido
+    let mut chosen = use_signal(|| player.counts.iter().rev().max_by_key(|c| c.1).map(|c| c.0).into_iter().collect::<Vec<_>>());
+    let max = use_signal(|| 300usize);
+    let depth = use_signal(|| 12usize);
+    let counts = player.counts.clone();
+    rsx! {
+        Card { class: "gap-4 p-4",
+            div { role: "group", "aria-label": "Quais ritmos analisar?",
+                p { class: "mb-2 font-semibold", "Quais ritmos analisar?" }
+                div { class: "flex flex-wrap gap-2",
+                    for (key, n) in counts.clone() {
+                        super::Pill {
+                            key: "{key}",
+                            active: chosen.read().contains(&key),
+                            onclick: move |_| {
+                                let mut list = chosen.write();
+                                if list.contains(&key) { list.retain(|k| *k != key) } else { list.push(key) }
+                            },
+                            span { "{time_class(key)} " small { class: "font-normal opacity-75", {thousands(n)} } }
+                        }
+                    }
+                }
+            }
+            Choices { legend: "Quantas partidas?", options: &[("Últimas 50", 50), ("Últimas 100", 100), ("Últimas 300", 300)], value: max }
+            Choices { legend: "Profundidade", options: &[("Rápida", 10), ("Normal", 12), ("Profunda", 14)], value: depth }
+            div {
+                Button {
+                    class: "h-11 px-5 text-[15px] font-bold",
+                    onclick: move |_| {
+                        let classes = counts.iter().map(|c| c.0).filter(|k| chosen.peek().contains(k)).collect();
+                        profile.start(Choice { player: player.clone(), classes, max: max(), depth: depth() as u32 });
+                    },
+                    "Analisar perfil"
+                }
+            }
+            p { class: MUTED,
+                "Com mais de um ritmo marcado, são as últimas partidas somando todos eles. A primeira análise leva alguns minutos; as próximas só avaliam as partidas novas."
+            }
+        }
+    }
+}
+
+#[component]
+fn Choices(legend: &'static str, options: &'static [(&'static str, usize)], value: Signal<usize>) -> Element {
     rsx! {
         div { role: "group", "aria-label": legend,
             p { class: "mb-2 font-semibold", "{legend}" }
             div { class: "flex flex-wrap gap-2",
-                for (i, o) in options.iter().enumerate() { super::Pill { key: "{o}", active: chosen() == i, onclick: move |_| chosen.set(i), "{o}" } }
+                for (label, v) in options { super::Pill { key: "{label}", active: value() == *v, onclick: move |_| value.set(*v), "{label}" } }
             }
         }
     }
+}
+
+/// Apaga só no segundo clique, para não perder o plano por engano. Sem confirmar, volta ao normal.
+#[component]
+fn DeleteButton(label: &'static str, #[props(default)] class: &'static str, ondelete: EventHandler<()>) -> Element {
+    let mut sure = use_signal(|| false);
+    let onclick = move |_| {
+        if sure() {
+            return ondelete.call(());
+        }
+        sure.set(true);
+        spawn(async move {
+            tokio::time::sleep(Duration::from_secs(4)).await;
+            sure.set(false);
+        });
+    };
+    rsx! {
+        Button {
+            class,
+            variant: if sure() { ButtonVariant::Destructive } else { ButtonVariant::Outline },
+            size: ButtonSize::Sm,
+            title: "Apaga o relatório, o plano de 30 dias e o progresso dos puzzles",
+            onclick,
+            if sure() { "Confirmar exclusão" } else { "{label}" }
+        }
+    }
+}
+
+/// 2479 vira "2.479"
+fn thousands(n: u64) -> String {
+    if n < 1000 { n.to_string() } else { format!("{}.{:03}", thousands(n / 1000), n % 1000) }
 }
 
 // ---------- relatório ----------
@@ -102,23 +197,23 @@ const TABS: [(&str, &str); 5] = [
     ("puzzles", "Puzzles"),
 ];
 
-/// `onopen`: endereço da partida e lance em que ela abre
 #[component]
-pub fn ProfileReport(report: Report, saved: Saved, onnew: EventHandler<()>, onopen: EventHandler<(String, usize)>) -> Element {
-    use_context_provider(|| Open(onopen));
+pub fn ProfileReport(report: Rc<Report>) -> Element {
+    let profile = use_context::<ProfileState>();
     let r = &report;
-    let puzzle = use_signal(|| 0usize);
+    let open = profile.open.read();
+    let Some(saved) = open.as_ref() else { return rsx! {} };
+    let id = saved.id();
     rsx! {
         div { class: "mx-auto max-w-[1080px]",
-            p { class: "mb-3 rounded-lg border-l-4 border-l-[#f0c02e] bg-secondary px-3 py-2.5 text-sm", "Esta aba ainda mostra dados de exemplo. A análise do seu perfil entra na fase 7." }
             div { class: "flex items-start justify-between gap-3",
                 div {
-                    h2 { class: "text-[22px] font-bold", "{saved.username} " span { class: "{MUTED} font-normal", "· {site_name(&saved.platform)} · {classes(&saved.classes)}" } }
+                    h2 { class: "text-[22px] font-bold", "{saved.username} " span { class: "{MUTED} font-normal", "· {saved.site.name()} · {classes(&saved.classes)}" } }
                     p { class: MUTED, "{date(r.from, false)} a {date(r.to, false)}" if saved.failed > 0 { " · {saved.failed} partida(s) não puderam ser lidas" } }
                 }
                 div { class: "flex gap-1.5",
-                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| onnew.call(()), "Nova análise" }
-                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Apaga este relatório, o plano de 30 dias e o progresso dos puzzles", "Apagar análise" }
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| profile.close(), "Nova análise" }
+                    DeleteButton { label: "Apagar análise", ondelete: move |()| { profile.delete(&id); profile.close() } }
                 }
             }
             div { class: "my-3.5 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2",
@@ -128,7 +223,7 @@ pub fn ProfileReport(report: Report, saved: Saved, onnew: EventHandler<()>, onop
                 Stat { value: r.draws.to_string(), if r.draws == 1 { "empate" } else { "empates" } }
                 Stat { value: r.accuracy.map_or("—".into(), |a| fixed(a, 1)), "precisão média" }
             }
-            Tabs { default_value: "losses",
+            Tabs { active: profile.tab,
                 TabsList { class: "mb-1.5 w-full border-b group-data-[orientation=Horizontal]/tabs:h-10", variant: TabsVariant::Line,
                     for (value, label) in TABS {
                         TabsTrigger { key: "{value}", value, class: "after:bottom-[-1px]! after:h-[3px]! after:bg-primary", "{label}" }
@@ -137,15 +232,12 @@ pub fn ProfileReport(report: Report, saved: Saved, onnew: EventHandler<()>, onop
                 TabsContent { value: "losses", Losses { report: report.clone() } }
                 TabsContent { value: "errors", Errors { report: report.clone() } }
                 TabsContent { value: "style", StyleTab { report: report.clone() } }
-                TabsContent { value: "plan", Plan { saved: saved.clone(), puzzle } }
-                TabsContent { value: "puzzles", Puzzles { saved: saved.clone(), index: puzzle } }
+                TabsContent { value: "plan", Plan {} }
+                TabsContent { value: "puzzles", Puzzles {} }
             }
         }
     }
 }
-
-#[derive(Clone, Copy)]
-struct Open(EventHandler<(String, usize)>);
 
 #[component]
 fn Stat(value: String, children: Element) -> Element {
@@ -193,20 +285,21 @@ fn error_text(e: &GameError) -> String {
 /// Lista de partidas clicáveis. `total`: quantas existem, se a lista foi cortada
 #[component]
 fn GameLinks(examples: Vec<Example>, total: usize, #[props(default)] losses: bool) -> Element {
-    let Open(open) = use_context();
+    let (profile, state) = (use_context::<ProfileState>(), use_context::<State>());
     let shown = examples.len();
     rsx! {
         div { class: "grid gap-1.5",
-            for (i, Example { g, e }) in examples.into_iter().enumerate() {
+            for (i, g) in examples.into_iter().enumerate() {
                 button {
                     key: "{i}",
                     r#type: "button",
                     class: ROW,
-                    onclick: { let target = (g.url.clone(), e.as_ref().map_or(usize::MAX, |e| e.ply + 1)); move |_| open.call(target.clone()) },
+                    // sem um erro para mostrar, abre no fim
+                    onclick: { let (url, at) = (g.url.clone(), g.error.as_ref().map_or(usize::MAX, |e| e.ply + 1)); move |_| profile.open_game(state, &url, at) },
                     b { "vs {g.opponent}" }
                     small { class: "text-muted-foreground", " {time_class(&g.time_class)} · {date(g.end_time, false)}" }
                     span { class: "block",
-                        match &e {
+                        match &g.error {
                             Some(e) if losses => format!("Decidiu: {}", error_text(e)),
                             Some(e) => error_text(e),
                             None => format!("Posição final: {}% de chance de vitória", fixed(g.final_win, 0)),
@@ -220,32 +313,32 @@ fn GameLinks(examples: Vec<Example>, total: usize, #[props(default)] losses: boo
 }
 
 #[component]
-fn Losses(report: Report) -> Element {
-    let l = report.loss_report;
+fn Losses(report: Rc<Report>) -> Element {
+    let l = &report.loss_report;
     let max = l.causes.iter().map(|c| c.count).max().unwrap_or(0);
-    let by_phase = [("Abertura", l.by_phase.opening), ("Meio-jogo", l.by_phase.middlegame), ("Final", l.by_phase.endgame)];
-    let phase_max = by_phase.iter().map(|p| p.1).max().unwrap_or(0).max(1) as f64;
+    let decided: usize = l.by_phase.iter().sum();
+    let phase_max = l.by_phase.into_iter().max().unwrap_or(0).max(1) as f64;
     rsx! {
         Headline { "{l.headline}" }
         if l.total > 0 {
             Heading { "Por que você perdeu" }
             p { class: "mb-2 {MUTED}", "Cada derrota conta em uma causa só. Clique para ver as partidas. \"Posição ganha\" é 75% ou mais de chance de vitória segundo o Stockfish." }
-            for c in l.causes {
+            for c in l.causes.clone() {
                 BarRow { key: "{c.label}", label: rsx! { "{c.label}" }, n: c.count, max, note: format!("{}% das derrotas", fixed(100.0 * c.count as f64 / l.total as f64, 0)),
                     GameLinks { total: c.count, examples: c.examples, losses: true }
                 }
             }
             Heading { "Como as derrotas terminaram" }
-            p { for (i, e) in l.endings.iter().enumerate() { if i > 0 { " · " } b { "{e.n}" } " {e.label}" } }
+            p { for (i, (label, n)) in l.endings.iter().enumerate() { if i > 0 { " · " } b { "{n}" } " {label}" } }
             if l.had_won > 0 { p { class: "mt-2", "Em " b { "{l.had_won}" } " das {l.total} derrotas você teve posição ganha em algum momento." } }
-            if l.decided > 0 {
+            if decided > 0 {
                 Heading { "Em que fase veio o erro decisivo" }
                 div { class: "grid max-w-[560px] gap-2",
-                    for (label, n) in by_phase { PhaseBar { key: "{label}", label, pct: 100.0 * n as f64 / phase_max, value: n.to_string() } }
+                    for (label, n) in PHASES.into_iter().zip(l.by_phase) { PhaseBar { key: "{label}", label, pct: 100.0 * n as f64 / phase_max, value: n.to_string() } }
                 }
-                p { class: "mt-2 {MUTED}", "Erro decisivo é o último erro grave cometido quando a partida ainda estava em jogo. {l.decided} de {l.total} derrotas têm um." }
+                p { class: "mt-2 {MUTED}", "Erro decisivo é o último erro grave cometido quando a partida ainda estava em jogo. {decided} de {l.total} derrotas têm um." }
             }
-            if let Some(t) = report.time.filter(|t| t.errors > 0) {
+            if let Some(t) = report.time.as_ref().filter(|t| t.errors > 0) {
                 Heading { "O relógio nos seus erros" }
                 ul { class: "list-disc space-y-1 pl-5",
                     if let (Some(low), Some(ok)) = (t.low_rate, t.ok_rate) {
@@ -259,28 +352,24 @@ fn Losses(report: Report) -> Element {
     }
 }
 
-fn position(fen: &str) -> Option<Chess> {
-    fen.parse::<Fen>().ok()?.into_position(CastlingMode::Standard).ok()
-}
-
 #[component]
-fn Errors(report: Report) -> Element {
-    let mut themes = report.themes;
+fn Errors(report: Rc<Report>) -> Element {
+    let mut themes = report.themes.clone();
     // prefere um tipo de erro concreto
-    let Some(top) = themes.iter().find(|t| !t.broad && t.decisive > 0).or(themes.first()).cloned() else {
+    let Some(top) = themes.iter().find(|t| !t.theme.is_broad() && t.decisive > 0).or(themes.first()).cloned() else {
         return rsx! { Headline { "Nenhum erro grave nesse período." } };
     };
-    themes.sort_by_key(|t| std::cmp::Reverse((t.count, t.decisive)));
+    themes.sort_by_key(|t| Reverse((t.count, t.decisive)));
     let max = themes[0].count;
     let moves_max = report.moves.iter().map(|m| m.games).max().unwrap_or(0);
     let decided = |n| if n == 1 { "decidiu 1 derrota".into() } else { format!("decidiu {n} derrotas") };
     rsx! {
-        Headline { "O erro que mais custa partidas: {top.label.to_lowercase()}, que {decided(top.decisive)}." }
+        Headline { "O erro que mais custa partidas: {top.theme.text().0.to_lowercase()}, que {decided(top.decisive)}." }
         Heading { "Tipos de erro, do mais frequente ao menos frequente" }
         p { class: "mb-2 {MUTED}", "O número é a quantidade de erros graves (10 pontos ou mais de chance de vitória perdidos). \"Outros erros\" são os que não perdem material nem levam a mate direto." }
         for t in themes {
-            BarRow { key: "{t.label}", label: rsx! { "{t.label}" }, n: t.count, max, note: format!("{} · em {}", decided(t.decisive), plural(t.games, "partida", "partidas")),
-                p { class: "mb-2 rounded-lg bg-secondary px-3 py-2 text-sm", "{t.tip}" }
+            BarRow { key: "{t.theme:?}", label: rsx! { {t.theme.text().0} }, n: t.count, max, note: format!("{} · em {}", decided(t.decisive), plural(t.games, "partida", "partidas")),
+                p { class: "mb-2 rounded-lg bg-secondary px-3 py-2 text-sm", {t.theme.text().1} }
                 GameLinks { total: t.count, examples: t.examples }
             }
         }
@@ -290,16 +379,16 @@ fn Errors(report: Report) -> Element {
         } else {
             p { class: "mb-2 {MUTED}", "Vermelho é o lance que você repete; verde é o melhor." }
             div { class: "grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5",
-                for p in report.repeated {
-                    Card { key: "{p.fen}{p.uci}", class: "gap-2 rounded-lg p-3",
-                        if let Some(pos) = position(&p.fen) {
+                for p in report.repeated.clone() {
+                    Card { key: "{p.error.fen}{p.error.uci}", class: "gap-2 rounded-lg p-3",
+                        if let Some(pos) = from_fen(&p.error.fen) {
                             div { class: "flex",
-                                Board { pos, flipped: p.color == 'b', arrows: [(&p.uci, RED), (&p.best_uci, GREEN)].into_iter().filter_map(|(u, c)| Arrow::from_uci(u, c)).collect::<Vec<_>>() }
+                                Board { pos, flipped: p.error.color == 'b', arrows: [(Some(&p.error.uci), RED), (p.error.best_uci.as_ref(), GREEN)].into_iter().filter_map(|(u, c)| Arrow::from_uci(u?, c)).collect::<Vec<_>>() }
                             }
                         }
                         p { class: "text-sm",
-                            b { {move_label(p.move_number, p.color, &p.san)} }
-                            " em {p.count} partidas, {plural(p.losses, \"derrota\", \"derrotas\")}. O melhor é " b { {p.best_san.unwrap_or("?".into())} } "."
+                            b { {move_label(p.error.move_number, p.error.color, &p.error.san)} }
+                            " em {p.count} partidas, {plural(p.losses, \"derrota\", \"derrotas\")}. O melhor é " b { {p.error.best_san.as_deref().unwrap_or("?")} } "."
                         }
                         p { class: MUTED, "{p.opening}" }
                     }
@@ -309,14 +398,14 @@ fn Errors(report: Report) -> Element {
         if !report.moves.is_empty() {
             Heading { "Lances que mais dão errado" }
             p { class: "mb-2 {MUTED}", "O mesmo lance jogado como erro grave em partidas diferentes." }
-            for m in report.moves {
+            for m in report.moves.clone() {
                 BarRow {
                     key: "{m.color}{m.san}",
                     label: rsx! { span { "{m.san} " small { class: "font-normal text-muted-foreground", if m.color == 'w' { "de brancas" } else { "de pretas" } } } },
                     n: m.games,
                     max: moves_max,
                     note: plural(m.losses, "derrota", "derrotas"),
-                    GameLinks { total: m.examples.len(), examples: m.examples }
+                    GameLinks { total: m.count, examples: m.examples }
                 }
             }
         }
@@ -324,15 +413,15 @@ fn Errors(report: Report) -> Element {
 }
 
 #[component]
-fn StyleTab(report: Report) -> Element {
-    let s = report.style;
+fn StyleTab(report: Rc<Report>) -> Element {
+    let s = &report.style;
     rsx! {
         Headline { "{s.name}" }
         if s.axes.is_empty() {
             p { class: "mt-3 text-muted-foreground", "São necessárias pelo menos 5 partidas com 12 lances ou mais para medir o estilo." }
         } else {
             div { class: "mt-5 mb-2 grid max-w-[720px] gap-3.5",
-                for a in s.axes {
+                for a in &s.axes {
                     div { key: "{a.left}", class: "grid grid-cols-[130px_1fr_110px] items-center gap-3 text-sm",
                         span { class: "text-right", "{a.left}" }
                         span { class: "relative h-1.5 rounded-full bg-secondary",
@@ -345,7 +434,7 @@ fn StyleTab(report: Report) -> Element {
             }
             p { class: MUTED, "O traço no meio é a média de jogadores do Lichess no mesmo ritmo." }
         }
-        ul { class: "my-3 list-disc space-y-1 pl-5", for n in s.notes { li { key: "{n}", "{n}" } } }
+        ul { class: "my-3 list-disc space-y-1 pl-5", for n in &s.notes { li { key: "{n}", "{n}" } } }
         div { class: "my-3.5 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2",
             if let Some(c) = s.conversion { Stat { value: format!("{c}%"), "das {s.ahead} partidas com vantagem decisiva viraram vitória" } }
             if let Some(c) = s.resilience { Stat { value: format!("{c}%"), "das {s.behind} posições quase perdidas foram salvas" } }
@@ -354,17 +443,15 @@ fn StyleTab(report: Report) -> Element {
         }
         Heading { "Precisão por fase" }
         div { class: "grid max-w-[560px] gap-2",
-            for p in report.phases {
-                if let Some(acc) = p.accuracy {
-                    PhaseBar { key: "{p.key}", label: match p.key.as_str() { "opening" => "Abertura", "middlegame" => "Meio-jogo", _ => "Final" }, pct: acc, value: format!("{}%", fixed(acc, 0)) }
-                }
+            for (label, acc) in PHASES.into_iter().zip(report.phases) {
+                if let Some(acc) = acc { PhaseBar { key: "{label}", label, pct: acc, value: format!("{}%", fixed(acc, 0)) } }
             }
         }
         Heading { "Aberturas" }
         p { class: "mb-2 {MUTED}", "Pontos: vitória vale 1 e empate vale meio." }
         div { class: "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-6",
-            OpeningTable { title: "De brancas", list: s.openings.w }
-            OpeningTable { title: "De pretas", list: s.openings.b }
+            OpeningTable { title: "De brancas", list: s.white_openings.clone() }
+            OpeningTable { title: "De pretas", list: s.black_openings.clone() }
         }
     }
 }
@@ -393,27 +480,32 @@ fn OpeningTable(title: &'static str, list: Vec<Opening>) -> Element {
 }
 
 #[component]
-fn Plan(saved: Saved, puzzle: Signal<usize>) -> Element {
-    let TabsCtx { mut active } = use_context();
-    let onpuzzle = move |i| {
-        puzzle.set(i);
-        active.set("puzzles".into());
-    };
-    let days = use_signal(|| saved.progress.days.clone());
-    let total: usize = saved.plan.iter().map(|w| w.days.len()).sum();
+fn Plan() -> Element {
+    let ProfileState { open, .. } = use_context();
     // abre a semana do primeiro dia pendente
-    let open = use_hook(|| saved.plan.iter().position(|w| w.days.iter().any(|d| !days.peek().contains(&d.n))));
+    let first = use_hook(|| {
+        let open = open.peek();
+        let saved = open.as_ref()?;
+        saved.plan.iter().position(|w| w.days.iter().any(|d| !saved.progress.days.contains(&d.n)))
+    });
+    let open = open.read();
+    let Some(saved) = open.as_ref() else { return rsx! {} };
+    let total: usize = saved.plan.iter().map(|w| w.days.len()).sum();
     rsx! {
-        Headline { "{days.read().len()} de {total} dias concluídos" }
+        Headline { "{saved.progress.days.len()} de {total} dias concluídos" }
         p { class: "my-2 {MUTED}", "Cerca de 30 a 45 minutos por dia. As três primeiras semanas atacam o que mais custou partidas para você, nessa ordem. Uma nova análise nos mesmos ritmos gera um plano novo." }
         for (i, week) in saved.plan.iter().cloned().enumerate() {
-            WeekCard { key: "{i}", week, open: open == Some(i), days, saved: saved.clone(), onpuzzle }
+            WeekCard { key: "{i}", week, open: first == Some(i) }
         }
     }
 }
 
 #[component]
-fn WeekCard(week: Week, open: bool, days: Signal<Vec<u32>>, saved: Saved, onpuzzle: EventHandler<usize>) -> Element {
+fn WeekCard(week: Week, open: bool) -> Element {
+    let profile = use_context::<ProfileState>();
+    let ProfileState { mut tab, mut puzzle, .. } = profile;
+    let current = profile.open.read();
+    let Some(saved) = current.as_ref() else { return rsx! {} };
     rsx! {
         Collapsible { class: "group/week mb-2 rounded-lg border bg-card", default_open: open,
             CollapsibleTrigger { class: "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3.5 py-3 text-left transition-colors hover:bg-secondary",
@@ -425,17 +517,22 @@ fn WeekCard(week: Week, open: bool, days: Signal<Vec<u32>>, saved: Saved, onpuzz
                 for d in week.days {
                     {
                         let n = d.n;
-                        let done = days.read().contains(&n);
-                        let puzzle = d.puzzle.as_ref().and_then(|id| Some((saved.puzzles.iter().position(|p| p.id == *id)?, saved.progress.puzzles.get(id).is_some_and(|r| r == "ok"))));
+                        let done = saved.progress.days.contains(&n);
+                        let mine = d.puzzle.as_ref().and_then(|id| Some((saved.puzzles.iter().position(|p| p.id == *id)?, saved.progress.puzzles.get(id) == Some(&true))));
                         rsx! {
                             div { key: "{n}", class: "border-t py-2.5",
                                 label { class: "flex w-fit cursor-pointer items-center gap-2",
-                                    Checkbox { class: "border-muted-foreground", checked: done, aria_label: "Dia {n} concluído", on_change: move |on| if on { days.write().push(n) } else { days.write().retain(|x| *x != n) } }
+                                    Checkbox { class: "border-muted-foreground", checked: done, aria_label: "Dia {n} concluído", on_change: move |on| profile.update(|s| {
+                                        s.progress.days.retain(|x| *x != n);
+                                        if on {
+                                            s.progress.days.push(n);
+                                        }
+                                    }) }
                                     b { "Dia {n}" }
                                 }
                                 ul { class: if done { "my-1 list-disc pl-11 text-muted-foreground" } else { "my-1 list-disc pl-11" }, for t in d.tasks { li { key: "{t}", "{t}" } } }
-                                if let Some((i, ok)) = puzzle {
-                                    Button { class: "ml-6", variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| onpuzzle.call(i), "Puzzle {i + 1}" if ok { " (resolvido)" } }
+                                if let Some((i, ok)) = mine {
+                                    Button { class: "ml-6", variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| { puzzle.set(i); tab.set("puzzles".into()) }, "Puzzle {i + 1}" if ok { " (resolvido)" } }
                                 }
                             }
                         }
@@ -446,36 +543,109 @@ fn WeekCard(week: Week, open: bool, days: Signal<Vec<u32>>, saved: Saved, onpuzz
     }
 }
 
+/// A tentativa em andamento num puzzle
+#[derive(Clone, Default, PartialEq)]
+enum Attempt {
+    #[default]
+    Playing,
+    /// Um lance errado, em UCI e na notação comum
+    Wrong(String, String),
+    Right(Box<Ply>),
+    Shown,
+}
+
 #[component]
-fn Puzzles(saved: Saved, index: Signal<usize>) -> Element {
-    // 0: tentando; 1: solução à mostra. Acertar e errar entram com a lógica, na fase 7
-    let mut solved = use_signal(|| false);
+fn Puzzles() -> Element {
+    let ProfileState { puzzle, .. } = use_context();
+    // a chave só recria o componente dentro de uma lista: cada puzzle começa do zero
+    rsx! { for i in [puzzle()] { PuzzleBoard { key: "{i}", index: puzzle } } }
+}
+
+#[component]
+fn PuzzleBoard(index: Signal<usize>) -> Element {
+    let (profile, state) = (use_context::<ProfileState>(), use_context::<State>());
+    let mut attempt = use_signal(Attempt::default);
+    // só a primeira tentativa vale: quem errou antes de acertar fica marcado para revisar
+    let mut failed = use_signal(|| false);
+    let open = profile.open.read();
+    let Some(saved) = open.as_ref() else { return rsx! {} };
     let list = &saved.puzzles;
-    let Some(p) = list.get(index()).cloned() else {
+    let Some((p, pos)) = list.get(index()).and_then(|p| Some((p.clone(), from_fen(&p.fen)?))) else {
         return rsx! { Headline { "Não achei erros com resposta clara para montar puzzles. Analise mais partidas." } };
     };
     let count = list.len();
-    let ok = list.iter().filter(|p| saved.progress.puzzles.get(&p.id).is_some_and(|r| r == "ok")).count();
-    let arrows: Vec<Arrow> =
-        if solved() { p.accepted.first().and_then(|u| Arrow::from_uci(u, GREEN)).into_iter().collect() } else { vec![] };
+    let ok = list.iter().filter(|p| saved.progress.puzzles.get(&p.id) == Some(&true)).count();
+    let mut mark = {
+        let id = p.id.clone();
+        move |right: bool| {
+            if right && failed() {
+                return;
+            }
+            failed.set(!right);
+            profile.update(|s| {
+                s.progress.puzzles.insert(id.clone(), right);
+            });
+        }
+    };
+    let onmove = {
+        let (pos, accepted, mut mark) = (pos.clone(), p.accepted.clone(), mark.clone());
+        move |m: Move| {
+            let ply = Ply::new(&pos, m, 0);
+            // qualquer mate também resolve
+            let right = accepted.contains(&m.to_uci(CastlingMode::Standard).to_string()) || ply.san.ends_with('#');
+            attempt.set(if right { Attempt::Right(Box::new(ply)) } else { Attempt::Wrong(ply.uci, ply.san) });
+            mark(right);
+        }
+    };
+    let now = attempt();
+    let solved = matches!(now, Attempt::Right(_) | Attempt::Shown);
+    let arrow = p.accepted.first().filter(|_| now == Attempt::Shown).and_then(|u| Arrow::from_uci(u, GREEN));
+    let (shown, last) = match &now {
+        Attempt::Right(ply) => (ply.after.clone(), Some((ply.from, ply.to))),
+        _ => (pos, None),
+    };
+    let feedback = match &now {
+        Attempt::Playing => None,
+        Attempt::Wrong(uci, san) => {
+            let why = match &p.refutation {
+                _ if *uci != p.played_uci => " não é o melhor".into(),
+                Some(r) => format!(" foi o que você jogou na partida, e a resposta é {r}"),
+                None => " foi o que você jogou na partida".into(),
+            };
+            Some(("border-l-destructive", format!("{san}{why}. Tente de novo.")))
+        }
+        Attempt::Right(ply) => Some(("border-l-primary", format!("Certo! {}", ply.san))),
+        Attempt::Shown => Some(("border-l-muted-foreground", format!("O melhor era {}.", p.best_san))),
+    };
+    let (url, at) = (p.url.clone(), p.ply + 1);
     rsx! {
         div { class: "grid grid-cols-[min(600px,max(320px,calc(100vh-310px)))_minmax(0,1fr)] items-start gap-6 max-[900px]:grid-cols-1",
-            div { class: "flex", if let Some(pos) = position(&p.fen) { Board { key: "{p.id}", pos, flipped: p.color == 'b', arrows, onmove: move |_| solved.set(true) } } }
+            div { class: "flex",
+                Board {
+                    pos: shown,
+                    flipped: p.color == 'b',
+                    last,
+                    arrows: Vec::from_iter(arrow),
+                    animation: (state.animation)(),
+                    onmove: (!solved).then(|| EventHandler::new(onmove)),
+                }
+            }
             Card { class: "gap-0 p-3.5",
-                p { class: "mb-2 {MUTED}", "{ok} de {count} resolvidos" }
+                p { class: "mb-2 {MUTED}", "{ok} de {count} resolvidos" if count < PUZZLES { ". Só {count} dos seus erros têm resposta clara o bastante para virar puzzle." } }
                 div { class: "grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-1.5",
-                    for (i, x) in list.iter().enumerate() { PuzzleButton { key: "{i}", n: i + 1, result: saved.progress.puzzles.get(&x.id).cloned(), active: i == index(), onclick: move |_| { index.set(i); solved.set(false) } } }
+                    for (i, x) in list.iter().enumerate() { PuzzleButton { key: "{i}", n: i + 1, result: saved.progress.puzzles.get(&x.id).copied(), active: i == index(), onclick: move |_| if i == index() { attempt.set(Attempt::Playing); failed.set(false) } else { index.set(i) } } }
                 }
                 Heading { "Puzzle {index() + 1}: " if p.color == 'w' { "brancas" } else { "pretas" } " jogam" }
                 p { "Lance {p.move_number} contra {p.opponent}, {date(p.end_time, false)}. Você errou aqui. Qual é o melhor lance?" }
-                if solved() { Solution { puzzle: p } }
+                if let Some((border, text)) = feedback { p { class: "my-3 rounded-lg border-l-4 bg-secondary px-3 py-2.5 font-semibold {border}", role: "status", "{text}" } }
+                if solved { Solution { puzzle: p } }
                 div { class: "mt-3.5 flex flex-wrap gap-2",
-                    if solved() {
-                        Button { onclick: move |_| { index.set((index() + 1) % count); solved.set(false) }, "Próximo" }
-                        Button { variant: ButtonVariant::Outline, onclick: move |_| solved.set(false), "Refazer" }
-                        Button { variant: ButtonVariant::Outline, "Ver na partida" }
+                    if solved {
+                        Button { onclick: move |_| index.set((index() + 1) % count), "Próximo" }
+                        Button { variant: ButtonVariant::Outline, onclick: move |_| { attempt.set(Attempt::Playing); failed.set(false) }, "Refazer" }
+                        Button { variant: ButtonVariant::Outline, onclick: move |_| profile.open_game(state, &url, at), "Ver na partida" }
                     } else {
-                        Button { variant: ButtonVariant::Outline, onclick: move |_| solved.set(true), "Mostrar solução" }
+                        Button { variant: ButtonVariant::Outline, onclick: move |_| { mark(false); attempt.set(Attempt::Shown) }, "Mostrar solução" }
                     }
                 }
             }
@@ -484,10 +654,10 @@ fn Puzzles(saved: Saved, index: Signal<usize>) -> Element {
 }
 
 #[component]
-fn PuzzleButton(n: usize, result: Option<String>, active: bool, onclick: EventHandler<MouseEvent>) -> Element {
-    let (tone, title) = match result.as_deref() {
-        Some("ok") => ("bg-[#5d8a33] text-white hover:bg-[#5d8a33]/80", "Resolvido"),
-        Some(_) => ("bg-[#7a2f2c] text-white hover:bg-[#7a2f2c]/80", "Errou ou viu a solução"),
+fn PuzzleButton(n: usize, result: Option<bool>, active: bool, onclick: EventHandler<MouseEvent>) -> Element {
+    let (tone, title) = match result {
+        Some(true) => ("bg-[#5d8a33] text-white hover:bg-[#5d8a33]/80", "Resolvido"),
+        Some(false) => ("bg-[#7a2f2c] text-white hover:bg-[#7a2f2c]/80", "Errou ou viu a solução"),
         None => ("", "Ainda não tentou"),
     };
     let border = if active { "border-foreground" } else { "border-transparent" };
@@ -497,15 +667,15 @@ fn PuzzleButton(n: usize, result: Option<String>, active: bool, onclick: EventHa
 #[component]
 fn Solution(puzzle: Puzzle) -> Element {
     let p = puzzle;
+    let (theme, tip) = p.theme.text();
     rsx! {
-        div { class: "my-3 rounded-lg border-l-4 border-l-muted-foreground bg-secondary px-3 py-2.5 font-semibold", "O melhor era {p.best_san}." }
-        p { b { "Tema: " } "{p.theme}" }
+        p { b { "Tema: " } "{theme}" }
         p { class: "mt-1.5", b { "Linha: " } {p.line.join(" ")} }
         p { class: "mt-1.5 text-muted-foreground",
             "Na partida você jogou {p.played_san}"
             if let Some(r) = p.refutation { ", que permite {r}" }
             ", e perdeu {fixed(p.loss, 0)} pontos de chance de vitória."
         }
-        p { class: "mt-2.5 rounded-lg bg-secondary px-3 py-2", "{p.tip}" }
+        p { class: "mt-2.5 rounded-lg bg-secondary px-3 py-2", "{tip}" }
     }
 }

@@ -45,8 +45,7 @@ pub fn style_of(game: &Game, color: Color, time_class: &str) -> Habits {
     out[Habit::Captures as usize] = Some(percent(&mine, |p| p.captured.is_some()));
 
     // peças (não peões nem rei) levadas à metade adversária fora do final
-    let pieces: Vec<&Ply> =
-        mine.iter().copied().filter(|p| p.move_number <= 30 && !matches!(p.piece, Role::Pawn | Role::King)).collect();
+    let pieces: Vec<&Ply> = mine.iter().copied().filter(|p| p.move_number <= 30 && !matches!(p.piece, Role::Pawn | Role::King)).collect();
     if pieces.len() >= 5 {
         let rank = |p: &Ply| color.fold_wb(u32::from(p.to.rank()), 7 - u32::from(p.to.rank()));
         out[Habit::Advance as usize] = Some(percent(&pieces, |p| rank(p) >= 4));

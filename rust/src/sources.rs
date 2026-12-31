@@ -107,6 +107,11 @@ pub fn opening_name(g: &RawGame) -> String {
 /// Partidas por vez na lista
 const PAGE: usize = 30;
 
+/// Ritmos, do mais rápido ao mais lento
+pub const SPEEDS: [&str; 5] = ["bullet", "blitz", "rapid", "classical", "daily"];
+/// Os mesmos ritmos na consulta de partidas do Lichess
+const PERFS: [&str; 5] = ["ultraBullet,bullet", "blitz", "rapid", "classical", "correspondence"];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Site {
@@ -226,7 +231,7 @@ impl Account {
                 self.more = self.unread > 0;
             }
             Site::Lichess => {
-                let page = lichess_page(&self.nick, self.until).await?;
+                let page = lichess_page(&self.nick, &SPEEDS, PAGE, self.until).await?;
                 self.games.extend(page.iter().filter_map(normalize_lichess));
                 self.until = oldest(&page).or(self.until);
                 self.more = page.len() == PAGE;
@@ -254,7 +259,7 @@ impl Account {
             Site::Lichess => {
                 let mut until = None;
                 loop {
-                    let page = lichess_page(&self.nick, until).await?;
+                    let page = lichess_page(&self.nick, &SPEEDS, PAGE, until).await?;
                     recent.extend(page.iter().filter_map(normalize_lichess));
                     if page.len() < PAGE || recent.iter().any(|g| self.games.iter().any(|k| k.url == g.url)) {
                         break;
@@ -307,6 +312,64 @@ impl Account {
     }
 }
 
+// ---------- partidas para o perfil ----------
+
+/// Quantas partidas o jogador tem em cada ritmo que já jogou
+pub async fn player_counts(site: Site, nick: &str) -> Result<Vec<(&'static str, u64)>, String> {
+    let nick = encode(nick);
+    let count: Box<dyn Fn(&str) -> u64> = match site {
+        Site::ChessCom => {
+            let stats: Value = get_json(site, &format!("player/{nick}/stats")).await?;
+            Box::new(move |speed| {
+                let record = &stats[format!("chess_{speed}")]["record"];
+                ["win", "loss", "draw"].iter().filter_map(|k| record[k].as_u64()).sum()
+            })
+        }
+        Site::Lichess => {
+            let user: Value = get_json(site, &format!("user/{nick}")).await?;
+            if user["disabled"] == true {
+                return Err("Essa conta do Lichess foi encerrada.".into());
+            }
+            Box::new(move |speed| {
+                let perfs = SPEEDS.iter().zip(PERFS).find(|(s, _)| **s == speed).map_or("", |(_, perfs)| perfs);
+                perfs.split(',').filter_map(|perf| user["perfs"][perf]["games"].as_u64()).sum()
+            })
+        }
+    };
+    Ok(SPEEDS.into_iter().map(|s| (s, count(s))).filter(|(_, n)| *n > 0).collect())
+}
+
+/// As últimas `max` partidas nos ritmos escolhidos, da mais nova para a mais antiga. `progress` recebe quantas já vieram.
+pub async fn last_games(site: Site, nick: &str, speeds: &[&str], max: usize, progress: impl Fn(usize)) -> Result<Vec<RawGame>, String> {
+    let mut games: Vec<RawGame> = vec![];
+    match site {
+        Site::ChessCom => {
+            for month in chesscom_archives(nick).await?.iter().rev() {
+                games.extend(chesscom_month(month).await?.into_iter().filter(|g| speeds.contains(&g.time_class.as_str())));
+                progress(games.len().min(max));
+                if games.len() >= max {
+                    break;
+                }
+            }
+        }
+        Site::Lichess => {
+            let mut until = None;
+            while games.len() < max {
+                let page = lichess_page(nick, speeds, 100, until).await?;
+                games.extend(page.iter().filter_map(normalize_lichess));
+                progress(games.len().min(max));
+                if page.len() < 100 {
+                    break;
+                }
+                until = oldest(&page);
+            }
+        }
+    }
+    games.sort_by_key(|g| std::cmp::Reverse(g.end_time));
+    games.truncate(max);
+    Ok(games)
+}
+
 fn encode(nick: &str) -> String {
     utf8_percent_encode(nick, NON_ALPHANUMERIC).to_string()
 }
@@ -329,10 +392,12 @@ fn newer_months(known: &[String], all: Vec<String>) -> Vec<String> {
 }
 
 /// Uma página de partidas do Lichess, das mais novas para as mais antigas
-async fn lichess_page(nick: &str, until: Option<i64>) -> Result<Vec<Value>, String> {
+async fn lichess_page(nick: &str, speeds: &[&str], max: usize, until: Option<i64>) -> Result<Vec<Value>, String> {
+    let perfs: Vec<&str> = SPEEDS.iter().zip(PERFS).filter(|(s, _)| speeds.contains(s)).map(|(_, perf)| perf).collect();
     let mut path = format!(
-        "games/user/{}?max={PAGE}&pgnInJson=true&clocks=true&opening=true&accuracy=true&evals=false&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence",
-        encode(nick)
+        "games/user/{}?max={max}&pgnInJson=true&clocks=true&opening=true&accuracy=true&evals=false&perfType={}",
+        encode(nick),
+        perfs.join(",")
     );
     if let Some(until) = until {
         path += &format!("&until={until}");

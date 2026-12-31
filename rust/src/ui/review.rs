@@ -22,7 +22,7 @@ use crate::{
 #[component]
 pub fn Review(open: Open) -> Element {
     let state = use_context::<State>();
-    let Open { raw, me, game, mut at, mut flipped, .. } = open;
+    let Open { raw, me, game, mut at, mut flipped, from_profile, .. } = open;
     let raw = raw.read();
     let status = open.status.read();
 
@@ -83,7 +83,7 @@ pub fn Review(open: Open) -> Element {
             }
             Card { class: "gap-3 p-3.5",
                 div { class: "flex flex-wrap items-center gap-2",
-                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| state.show_games(), ArrowLeft {} "Partidas" }
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| if from_profile() { state.show_profile() } else { state.show_games() }, ArrowLeft {} if from_profile() { "Perfil" } else { "Partidas" } }
                     Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Refaz a análise com a profundidade selecionada no topo", onclick: move |_| state.analyse(open),
                         RotateCw {} "Analisar novamente"
                     }
@@ -101,8 +101,7 @@ pub fn Review(open: Open) -> Element {
                     }
                 }
                 if let (Some(p), Some(ev)) = (shown, eval) { MoveCard { ply: p, eval: ev, before: best_eval } }
-                Tabs { default_value: open.panel.peek().clone(),
-                    RememberPanel { panel: open.panel }
+                Tabs { active: open.panel,
                     TabsList { class: "w-full border-b", variant: TabsVariant::Line,
                         for (value, label) in [("summary", "Resumo"), ("moves", "Lances")] {
                             TabsTrigger { key: "{value}", value, class: "after:bottom-[-1px]! after:h-[3px]! after:bg-primary", "{label}" }
@@ -120,20 +119,6 @@ pub fn Review(open: Open) -> Element {
             }
         }
     }
-}
-
-/// Guarda a aba do painel, para ela continuar a mesma ao trocar de partida e voltar
-#[component]
-fn RememberPanel(panel: Signal<String>) -> Element {
-    let TabsCtx { mut active } = use_context();
-    use_effect(move || panel.set(active()));
-    // criar uma variante mostra a aba Lances
-    use_effect(move || {
-        if *active.peek() != panel() {
-            active.set(panel());
-        }
-    });
-    rsx! {}
 }
 
 #[component]

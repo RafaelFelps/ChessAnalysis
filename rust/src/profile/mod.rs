@@ -23,6 +23,7 @@ pub struct Saved {
     pub site: Site,
     /// Na ordem de `sources::SPEEDS`
     pub classes: Vec<String>,
+    pub depth: u32,
     /// Em segundos
     pub created_at: i64,
     pub games: usize,

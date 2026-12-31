@@ -138,9 +138,9 @@ async fn perfil_igual_ao_do_javascript() {
     let deep: HashMap<String, Search> = serde_json::from_value(want["motorPuzzles"].take()).unwrap();
     let want = &want["perfil"];
     // a mesma montagem de gerar.mjs
-    for raw in raws[..4].to_vec() {
-        raws.extend([2, 3].map(|n| RawGame { url: format!("{}-{n}", raw.url), ..raw.clone() }));
-    }
+    let copies: Vec<RawGame> =
+        raws[..4].iter().flat_map(|raw| [2, 3].map(|n| RawGame { url: format!("{}-{n}", raw.url), ..raw.clone() })).collect();
+    raws.extend(copies);
     let cache = Cache::default();
     let mut digests = vec![];
     for raw in &raws {

@@ -127,10 +127,9 @@ impl Theme {
             Self::MissTactic => {
                 ("Não ver um ganho de material", "A cada lance do adversário, liste xeques, capturas e ameaças disponíveis para você.")
             }
-            Self::AllowTactic => (
-                "Permitir uma tática do adversário",
-                "Procure garfos, cravadas e ataques duplos contra você antes de confirmar o lance.",
-            ),
+            Self::AllowTactic => {
+                ("Permitir uma tática do adversário", "Procure garfos, cravadas e ataques duplos contra você antes de confirmar o lance.")
+            }
             Self::Pawn => ("Entregar um peão", "Confira se todos os seus peões continuam defendidos depois do lance."),
             Self::King => ("Enfraquecer o próprio rei", "Evite mover os peões na frente do rei sem um motivo concreto."),
             Self::Opening => ("Outros erros de abertura", "Revise as linhas que você mais joga e as posições em que já errou."),
@@ -183,7 +182,7 @@ pub async fn digest_game(
     let wins: Vec<f64> = game.evals.iter().map(|e| persp(color, e.win)).collect();
     let base = game.base_time.filter(|b| *b > 0.0 && raw.time_class != "daily");
     // relógio e tempo gasto nos lances que contam
-    let timed = |p: &Ply| Some((p.clock?, p.time_spent?)).filter(|_| base.is_some() && p.move_number > 3);
+    let timed = |p: &Ply| if base.is_some() && p.move_number > 3 { Some((p.clock?, p.time_spent?)) } else { None };
     let spent: Vec<f64> = mine.iter().filter_map(|p| Some(timed(p)?.1)).collect();
     let average = if spent.is_empty() { 0.0 } else { mean(&spent) };
     let base = base.unwrap_or(0.0);

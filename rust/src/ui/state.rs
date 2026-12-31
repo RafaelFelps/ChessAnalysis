@@ -14,11 +14,12 @@ use crate::{
     game::{Game, parse_game},
     jobs::Turn,
     lines::{At, LineId, Lines, Pending},
-    sources::{Account, RawGame, opening_name},
+    profile::Digest,
+    sources::{Account, RawGame, Site, opening_name},
     store::{Shop, Store, data_dir},
 };
 
-const ENGINE: &str = "Stockfish 19";
+pub const ENGINE: &str = "Stockfish 19";
 
 #[derive(Clone, Copy)]
 pub struct State {
@@ -46,6 +47,8 @@ pub struct Open {
     /// Setas e círculos desenhados em cada posição; no círculo, as duas casas são a mesma
     pub marks: Signal<HashMap<At, Vec<Arrow>>>,
     pub flipped: Signal<bool>,
+    /// Aberta pelo relatório do Perfil: é para lá que ela volta
+    pub from_profile: Signal<bool>,
     /// Aba do painel: "summary" ou "moves"
     pub panel: Signal<String>,
     pub status: Signal<Status>,
@@ -116,10 +119,36 @@ impl State {
     }
 
     /// Abre a partida numa aba nova, ou volta para a aba dela
-    pub fn open(mut self, raw: RawGame, user: &str) {
+    pub fn open(self, raw: RawGame, user: &str) {
+        let (mut open, is_new) = self.tab_for(raw, user);
+        open.from_profile.set(false);
+        if is_new && !self.reopen(open) {
+            self.analyse(open);
+        }
+    }
+
+    /// Abre no lance `at`. Vale qualquer análise guardada desta partida e, sem ela, a do perfil.
+    pub fn open_from_profile(self, digest: Digest, user: &str, depth: u32, at: usize) {
+        let (mut open, is_new) = self.tab_for(digest.raw, user);
+        open.from_profile.set(true);
+        if is_new {
+            let info = format!("{ENGINE} · profundidade {depth}, na análise de perfil");
+            let mine = Saved { engine: ENGINE.into(), depth, info, evals: digest.evals, brilliants: vec![] };
+            let full = stored(Shop::Analyses, &open.raw.peek().url);
+            if !full.is_some_and(|s| self.restore(open, s)) && !self.restore(open, mine) {
+                self.analyse(open);
+            }
+        }
+        let last = open.game.peek().plies.len();
+        open.at.set(At::Game(at.min(last)));
+    }
+
+    /// Mostra a aba da partida; a segunda resposta diz se ela é nova
+    fn tab_for(mut self, raw: RawGame, user: &str) -> (Open, bool) {
         let known = self.tabs.peek().iter().position(|o| o.raw.peek().url == raw.url && *o.user.peek() == user);
         if let Some(i) = known {
-            return self.show_tab(i);
+            self.show_tab(i);
+            return (self.tabs.peek()[i], false);
         }
         let me = if raw.white.username.to_lowercase() == user { Color::White } else { Color::Black };
         let root = ScopeId::ROOT;
@@ -132,6 +161,7 @@ impl State {
             lines: Signal::new_in_scope(Lines::default(), root),
             marks: Signal::new_in_scope(HashMap::new(), root),
             flipped: Signal::new_in_scope(me.is_black(), root),
+            from_profile: Signal::new_in_scope(false, root),
             panel: Signal::new_in_scope("summary".into(), root),
             status: Signal::new_in_scope(Status::Loading, root),
             task: Signal::new_in_scope(None, root),
@@ -141,21 +171,23 @@ impl State {
         };
         self.tabs.write().push(open);
         self.show_tab(self.tabs.peek().len() - 1);
-        if !self.reopen(open) {
-            self.analyse(open);
-        }
+        (open, true)
     }
 
     /// Mostra a análise guardada, se ela é deste motor e da profundidade escolhida agora
-    fn reopen(self, mut open: Open) -> bool {
+    fn reopen(self, open: Open) -> bool {
         let depth = *self.depth.peek();
         let saved = stored::<Saved>(Shop::Analyses, &open.raw.peek().url).filter(|s| s.engine == ENGINE && s.depth == depth);
-        let (Some(saved), Ok(mut game)) = (saved, build_game(&open.raw.peek())) else { return false };
+        saved.is_some_and(|s| self.restore(open, s))
+    }
+
+    fn restore(self, mut open: Open, saved: Saved) -> bool {
+        let Ok(mut game) = build_game(&open.raw.peek()) else { return false };
         if restore_analysis(&mut game, saved.evals, saved.brilliants).is_none() {
             return false;
         }
         open.game.set(game);
-        open.depth.set(depth);
+        open.depth.set(saved.depth);
         open.status.set(Status::Done { info: saved.info, seen: true });
         true
     }
@@ -172,6 +204,10 @@ impl State {
         if i < active {
             self.active.set(active - 1);
         }
+    }
+
+    pub fn show_profile(mut self) {
+        self.screen.set(Screen::Profile);
     }
 
     pub fn show_games(mut self) {
@@ -364,16 +400,42 @@ thread_local! {
     }) };
 }
 
-fn stored<T: DeserializeOwned>(shop: Shop, key: &str) -> Option<T> {
+pub fn stored<T: DeserializeOwned>(shop: Shop, key: &str) -> Option<T> {
     STORE.with(|s| s.as_ref()?.get(shop, key).ok()?)
 }
 
-fn store(shop: Shop, key: &str, value: &impl Serialize) {
+pub fn store(shop: Shop, key: &str, value: &impl Serialize) {
     STORE.with(|s| {
         if let Some(Err(e)) = s.as_ref().map(|s| s.put(shop, key, value)) {
             eprintln!("{key} não foi salvo: {e}");
         }
     });
+}
+
+pub fn stored_keys(shop: Shop) -> Vec<String> {
+    STORE.with(|s| s.as_ref()?.keys(shop).ok()).unwrap_or_default()
+}
+
+pub fn remove(shop: Shop, key: &str) {
+    STORE.with(|s| {
+        if let Some(Err(e)) = s.as_ref().map(|s| s.delete(shop, key)) {
+            eprintln!("{key} não foi apagado: {e}");
+        }
+    });
+}
+
+pub fn last_site() -> Site {
+    if pref::<String>("lastPlatform").as_deref() == Some(Site::Lichess.key()) { Site::Lichess } else { Site::ChessCom }
+}
+
+/// O último nick buscado no site
+pub fn last_nick(site: Site) -> String {
+    pref(&format!("lastUser:{}", site.key())).unwrap_or_default()
+}
+
+pub fn set_last(site: Site, nick: &str) {
+    set_pref("lastPlatform", &site.key());
+    set_pref(&format!("lastUser:{}", site.key()), &nick);
 }
 
 pub fn pref<T: DeserializeOwned>(name: &str) -> Option<T> {

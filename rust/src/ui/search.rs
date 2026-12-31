@@ -3,22 +3,21 @@ use dioxus::prelude::*;
 use super::{
     Screen, SiteChoice,
     components::{button::*, input::*},
-    state::{State, pref, set_pref},
+    state::{State, last_nick, last_site, set_last},
 };
-use crate::sources::{Account, Site};
+use crate::sources::Account;
 
 #[component]
 pub fn Search() -> Element {
     let State { mut screen, mut account, .. } = use_context();
-    let site =
-        use_signal(|| if pref::<String>("lastPlatform").as_deref() == Some(Site::Lichess.key()) { Site::Lichess } else { Site::ChessCom });
+    let site = use_signal(last_site);
     // O campo só recebe o nick salvo; o que é digitado nunca volta para ele, senão digitar rápido perde letras
     let mut saved = use_signal(String::new);
     let mut typed = use_signal(String::new);
     let mut busy = use_signal(|| false);
     let mut error = use_signal(String::new);
     use_effect(move || {
-        let nick: String = pref(&last_user(site())).unwrap_or_default();
+        let nick = last_nick(site());
         saved.set(nick.clone());
         typed.set(nick);
     });
@@ -34,8 +33,7 @@ pub fn Search() -> Element {
         spawn(async move {
             match Account::find(site, &name).await {
                 Ok(a) => {
-                    set_pref("lastPlatform", &site.key());
-                    set_pref(&last_user(site), &name);
+                    set_last(site, &name);
                     account.set(Some(a));
                     screen.set(Screen::Games);
                 }
@@ -63,8 +61,4 @@ pub fn Search() -> Element {
             span { class: "text-muted-foreground", "Versão {env!(\"CARGO_PKG_VERSION\")}" }
         }
     }
-}
-
-fn last_user(site: Site) -> String {
-    format!("lastUser:{}", site.key())
 }

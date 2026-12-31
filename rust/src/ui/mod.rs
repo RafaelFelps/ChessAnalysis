@@ -5,8 +5,8 @@ mod game_tabs;
 mod games;
 mod moves;
 mod profile;
+mod profile_state;
 mod review;
-mod sample;
 mod search;
 mod state;
 
@@ -18,6 +18,7 @@ use shakmaty::Color;
 use crate::{analysis::Class, sources::Site, store::data_dir};
 use components::{button::*, select::*};
 use game_tabs::GameTabs;
+use profile_state::ProfileState;
 use state::{State, set_pref};
 
 pub use dioxus::desktop::wry::webview_version;
@@ -51,7 +52,6 @@ enum Screen {
     Search,
     Games,
     Review,
-    ProfileSetup,
     Profile,
 }
 
@@ -136,8 +136,8 @@ fn App() -> Element {
             None => Response::builder().status(404).body(vec![]).unwrap(),
         });
     });
-    let data = use_context_provider(sample::load);
     let state = use_context_provider(State::new);
+    let report = use_context_provider(ProfileState::new).report;
     let State { mut screen, mut was_open, .. } = state;
     use_future(move || async move {
         let mut keys = document::eval(KEYS);
@@ -147,8 +147,13 @@ fn App() -> Element {
             }
         }
     });
+    // cada tela começa do alto
+    use_effect(move || {
+        let _ = (screen(), (state.active)(), report.read().is_some());
+        document::eval("window.scrollTo(0, 0)");
+    });
     let tab = |on: bool| if on { ButtonVariant::Secondary } else { ButtonVariant::Ghost };
-    let on_profile = matches!(screen(), Screen::ProfileSetup | Screen::Profile);
+    let on_profile = screen() == Screen::Profile;
 
     rsx! {
         div { class: "dark min-h-screen",
@@ -163,7 +168,7 @@ fn App() -> Element {
                         if !on_profile {
                             was_open.set(state.current().is_some());
                         }
-                        screen.set(Screen::ProfileSetup);
+                        state.show_profile();
                     }, "Perfil" }
                 }
                 Setting { label: "Profundidade", name: "depth", value: state.depth, options: DEPTHS }
@@ -175,14 +180,8 @@ fn App() -> Element {
                     Screen::Search => rsx! { search::Search {} },
                     Screen::Games => rsx! { games::Games {} },
                     Screen::Review => rsx! { if let Some(open) = state.current() { review::Review { key: "{open.raw.read().url}{open.user}", open } } },
-                    Screen::ProfileSetup => rsx! { profile::Setup { onopen: move |()| screen.set(Screen::Profile) } },
                     Screen::Profile => rsx! {
-                        profile::ProfileReport {
-                            report: data.report.clone(),
-                            saved: data.saved.clone(),
-                            onnew: move |()| screen.set(Screen::ProfileSetup),
-                            onopen: |_| {}, // as partidas do exemplo não existem nos sites
-                        }
+                        if let Some(report) = report() { profile::ProfileReport { report: report } } else { profile::Setup {} }
                     },
                 }
             }
