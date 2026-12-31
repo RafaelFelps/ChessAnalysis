@@ -1,4 +1,4 @@
-; Instalador do Windows. Uso: makensis -DVERSION=2.0.0 -DAPP=caminho\app.exe -DOUT=caminho\Setup.exe windows.nsi
+; Instalador do Windows. Uso: makensis -INPUTCHARSET UTF8 -DVERSION=2.0.0 -DAPP=caminho\app.exe -DOUT=caminho\Setup.exe windows.nsi
 ; O botão de atualizar chama com /S --force-run; a versão antiga (1.x) também, com --updated.
 Unicode true
 !include MUI2.nsh
@@ -53,9 +53,11 @@ Section
   ; Tira a versão 1.x só depois de a nova estar no lugar. As análises dela continuam em %APPDATA%.
   ReadRegStr $0 HKCU "${OLD_KEY}" "InstallLocation"
   StrCmp $0 "" done
-  IfFileExists "$0\Uninstall ${NAME}.exe" 0 done
+  FindFirst $2 $3 "$0\Uninstall *.exe"
+  FindClose $2
+  StrCmp $3 "" done
     InitPluginsDir
-    CopyFiles /SILENT "$0\Uninstall ${NAME}.exe" "$PLUGINSDIR\antiga.exe"
+    CopyFiles /SILENT "$0\$3" "$PLUGINSDIR\antiga.exe"
     ExecWait '"$PLUGINSDIR\antiga.exe" /S /KEEP_APP_DATA /currentuser _?=$0'
   done:
 

@@ -12,12 +12,13 @@ gh release download v1.7.0 --repo $env:GITHUB_REPOSITORY --pattern '*-Setup-*.ex
 Run $old '/S'
 $dir = (Get-ItemProperty 'HKCU:\Software\a085f4ec-f79d-5fe3-aaab-966be30c6941').InstallLocation
 if (-not (Test-Path "$dir\AnaliseDePartidas.exe")) { throw 'a 1.7.0 não instalou' }
+Get-ChildItem $dir -Filter *.exe | ForEach-Object Name
 
 Run (Resolve-Path $Setup) '/S --updated --force-run'
 $new = "$env:LOCALAPPDATA\Programs\Analise de Partidas"
 if (-not (Test-Path "$new\AnaliseDePartidas.exe")) { throw 'a versão nova não está no lugar' }
 if (Test-Path "$dir\AnaliseDePartidas.exe") { throw 'a 1.7.0 não foi removida' }
-if (-not (Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter '*Partidas.lnk')) { throw 'sem atalho na área de trabalho' }
+if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Análise de Partidas.lnk'))) { throw 'sem atalho na área de trabalho' }
 Start-Sleep 10
 $app = Get-Process AnaliseDePartidas -ErrorAction SilentlyContinue
 if (-not $app -or $app.Path -ne "$new\AnaliseDePartidas.exe") { throw 'o app não abriu depois de atualizar' }

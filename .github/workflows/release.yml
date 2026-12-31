@@ -82,7 +82,7 @@ jobs:
           cp target/release/analise-de-partidas.exe "saida/AnaliseDePartidas-Portatil-$VERSION.exe"
           NSIS="/c/Program Files (x86)/NSIS/makensis.exe"
           [ -f "$NSIS" ] || choco install nsis -y --no-progress
-          MSYS2_ARG_CONV_EXCL='*' "$NSIS" -V2 -DVERSION=$VERSION "-DAPP=$(cygpath -w "$PWD/target/release/analise-de-partidas.exe")" \
+          MSYS2_ARG_CONV_EXCL='*' "$NSIS" -V2 -INPUTCHARSET UTF8 -DVERSION=$VERSION "-DAPP=$(cygpath -w "$PWD/target/release/analise-de-partidas.exe")" \
             "-DOUT=$(cygpath -w "$PWD/saida/AnaliseDePartidas-Setup-$VERSION.exe")" "$(cygpath -w "$PWD/pacotes/windows.nsi")"
           ls -l saida
       - name: Confere a atualização a partir da 1.7.0, como o botão dela faz
