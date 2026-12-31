@@ -51,6 +51,8 @@ pub fn Setup() -> Element {
     let find = move |e: FormEvent| {
         e.prevent_default();
         if !nick().is_empty() && !busy() && job.peek().is_none() {
+            // sem isto, o campo volta ao nick antigo quando a tela muda depois da busca
+            saved.set(typed.peek().clone());
             busy.set(true);
             spawn(async move {
                 profile.find(site(), nick()).await;
@@ -537,7 +539,9 @@ fn PlanResult(past: PastPlan, number: usize) -> Element {
     let (new, before) = past.games;
     let show = |c: &Change, x: f64| format!("{}{}", fixed(x, 1).replace('.', ","), if c.percent { "%" } else { "" });
     let change = |c: &Change| {
-        let d = c.after - c.before;
+        // a conta com os números que aparecem na tabela
+        let shown = |x: f64| (x * 10.0).round() / 10.0;
+        let d = shown(c.after) - shown(c.before);
         format!("{}{}", if d < 0.0 { "−" } else { "+" }, fixed(d.abs(), 1).replace('.', ","))
     };
     rsx! {
