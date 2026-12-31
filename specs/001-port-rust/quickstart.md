@@ -10,7 +10,7 @@
 | Cálculo igual ao atual | `cd rust && cargo test` | Todos passam, sem diferença nos arquivos de comparação |
 | Qualidade | `cargo clippy -- -D warnings` | Sem avisos |
 | App | `cargo run` | Janela abre na tela de busca |
-| Tempo do perfil (SC-002) | 50 partidas, profundidade 12, nas duas versões, no mesmo computador | Nova igual ou mais rápida |
+| Tempo do perfil (SC-002) | 50 partidas, profundidade 12, nas duas versões, no mesmo computador | Nova igual ou mais rápida. Medido em 31/12/2026 no Linux, 4 núcleos, mesmo jogador: cerca de 35 s em Rust (18 s nas partidas), 53 s na atual (32 s nas partidas) |
 | Abertura (SC-003) | Segunda abertura do portátil | Janela em até 5 segundos |
 | Importação (SC-005) | Cópia dos dados do Rafael, nunca os originais | Relatórios e progresso iguais |
 

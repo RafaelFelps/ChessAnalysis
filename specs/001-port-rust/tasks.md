@@ -106,15 +106,15 @@ description: "Tarefas do port para Rust"
 
 **Independent Test**: roteiro 4 de `quickstart.md`
 
-- [ ] T034 [US4] Vários motores em paralelo e resumo de partida em `rust/src/profile/digest.rs`
-- [ ] T035 [P] [US4] Portar estilo e médias de referência em `rust/src/profile/style.rs`
-- [ ] T036 [P] [US4] Portar derrotas, erros repetidos e fases em `rust/src/profile/report.rs`
-- [ ] T037 [P] [US4] Portar o plano de 30 dias em `rust/src/profile/plan.rs`
-- [ ] T038 [US4] Portar a criação de puzzles em `rust/src/profile/puzzles.rs`
-- [ ] T039 [US4] Estender `rust/tests/paridade.rs` a T034 a T038
-- [ ] T040 [US4] Ligar escolha, andamento, parar, continuar, salvar e apagar em `rust/src/ui/profile.rs`
-- [ ] T041 [US4] Ligar as cinco abas, abrir partida no lance e resolver puzzles em `rust/src/ui/profile.rs`
-- [ ] T042 [US4] Medir SC-002 no mesmo computador e registrar em `specs/001-port-rust/quickstart.md`
+- [X] T034 [US4] Vários motores em paralelo e resumo de partida em `rust/src/profile/digest.rs`
+- [X] T035 [P] [US4] Portar estilo e médias de referência em `rust/src/profile/style.rs`
+- [X] T036 [P] [US4] Portar derrotas, erros repetidos e fases em `rust/src/profile/report.rs`
+- [X] T037 [P] [US4] Portar o plano de 30 dias em `rust/src/profile/plan.rs`
+- [X] T038 [US4] Portar a criação de puzzles em `rust/src/profile/puzzles.rs`
+- [X] T039 [US4] Estender `rust/tests/paridade.rs` a T034 a T038
+- [X] T040 [US4] Ligar escolha, andamento, parar, continuar, salvar e apagar em `rust/src/ui/profile.rs`
+- [X] T041 [US4] Ligar as cinco abas, abrir partida no lance e resolver puzzles em `rust/src/ui/profile.rs`
+- [X] T042 [US4] Medir SC-002 no mesmo computador e registrar em `specs/001-port-rust/quickstart.md`
 
 **Checkpoint**: Rafael testa o portátil no Windows
 

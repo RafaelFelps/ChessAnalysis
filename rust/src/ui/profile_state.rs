@@ -7,7 +7,7 @@ use dioxus::{
 use futures_util::stream::{self, StreamExt};
 use std::{collections::HashSet, io, pin::pin, rc::Rc, time::Instant};
 
-use super::state::{ENGINE, State, last_site, remove, store, stored, stored_keys};
+use super::state::{ENGINE, State, last_site, remove, set_last, store, stored, stored_keys};
 use crate::{
     engine::{parallel, search},
     jobs::Turn,
@@ -79,7 +79,10 @@ impl ProfileState {
         self.error.set(String::new());
         match player_counts(site, &nick).await {
             Ok(counts) if counts.is_empty() => self.error.set("Esse usuário não tem partidas públicas.".into()),
-            Ok(counts) => self.player.set(Some(Player { site, nick, counts })),
+            Ok(counts) => {
+                set_last(site, &nick);
+                self.player.set(Some(Player { site, nick, counts }));
+            }
             Err(e) => self.error.set(e),
         }
     }
