@@ -80,7 +80,7 @@ rust/
 │   └── ui/
 │       ├── components/   # copiados do RustUI
 │       ├── board.rs
-│       ├── search.rs, games.rs, review.rs, moves.rs, jobs_bar.rs
+│       ├── search.rs, games.rs, review.rs, moves.rs, game_tabs.rs
 │       └── profile.rs
 └── tests/
     ├── paridade.rs

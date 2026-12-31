@@ -1,8 +1,8 @@
 //! Janela e telas. Os componentes visuais vêm do RustUI.
 mod board;
 mod components;
+mod game_tabs;
 mod games;
-mod jobs_bar;
 mod moves;
 mod profile;
 mod review;
@@ -16,6 +16,7 @@ use shakmaty::Color;
 
 use crate::analysis::Class;
 use components::{button::*, select::*};
+use game_tabs::{GameTab, GameTabs, Progress};
 
 pub fn launch() {
     let window = WindowBuilder::new().with_title("Análise de Partidas").with_inner_size(LogicalSize::new(1400.0, 900.0));
@@ -59,12 +60,19 @@ fn App() -> Element {
     });
     let data = use_context_provider(sample::load);
     let mut screen = use_signal(first_screen);
+    // shortcut: abas de exemplo, todas mostram a mesma partida; a fila de verdade entra com o motor
+    let mut tabs = use_signal(|| {
+        [("Adversario2", Progress::Running(64)), ("Adversario5", Progress::Queued), ("Adversario4", Progress::Ready)]
+            .map(|(opponent, progress)| GameTab { opponent, progress })
+            .to_vec()
+    });
+    let mut active = use_signal(|| 2usize);
     let tab = |on: bool| if on { ButtonVariant::Secondary } else { ButtonVariant::Ghost };
     let on_profile = matches!(screen(), Screen::ProfileSetup | Screen::Profile);
 
     rsx! {
         div { class: "dark min-h-screen",
-            header { class: "flex flex-wrap items-center gap-4 border-b bg-[#171614] px-5 py-2.5",
+            header { class: "flex flex-wrap items-center gap-4 bg-[#171614] px-5 py-2.5",
                 button { r#type: "button", class: "flex cursor-pointer items-center gap-2 text-[17px] font-bold", onclick: move |_| screen.set(Screen::Search),
                     img { class: "w-[30px]", src: "/pieces/wN.svg", alt: "" }
                     "Análise de Partidas"
@@ -76,8 +84,21 @@ fn App() -> Element {
                 Setting { label: "Profundidade", value: "Rápida (12)", options: &["Rápida (12)", "Normal (16)", "Profunda (20)"] }
                 Setting { label: "Animação", value: "Normal", options: &["Desligada", "Rápida", "Normal", "Lenta", "Muito lenta"] }
             }
-            if screen() != Screen::Review {
-                jobs_bar::JobsBar { onopen: move |()| screen.set(Screen::Review) }
+            if tabs.read().is_empty() { div { class: "border-b" } }
+            GameTabs {
+                tabs: tabs(),
+                active: (screen() == Screen::Review).then_some(active()),
+                onopen: move |i: usize| {
+                    active.set(i);
+                    if tabs.read()[i].progress == Progress::Ready { tabs.write()[i].progress = Progress::Seen; }
+                    screen.set(Screen::Review);
+                },
+                onclose: move |i: usize| {
+                    tabs.write().remove(i);
+                    // fechar a aba que está na tela volta para a lista; fechar outra não muda a tela
+                    if screen() == Screen::Review && i == active() { screen.set(Screen::Games); }
+                    if i < active() { active -= 1; }
+                },
             }
             main { class: "mx-auto max-w-[1240px] px-4 pt-6 pb-12",
                 match screen() {

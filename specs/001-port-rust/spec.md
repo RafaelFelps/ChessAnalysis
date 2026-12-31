@@ -49,18 +49,18 @@ marcações.
 
 ### User Story 3 - Continuar em segundo plano e reabrir na hora (Priority: P2)
 
-A análise segue quando o jogador troca de aba ou abre outra partida, com a faixa abaixo do topo
+A análise segue quando o jogador troca de aba ou abre outra partida, com abas de partidas abaixo do topo, como as de um navegador
 mostrando o andamento. Análises prontas ficam guardadas.
 
 **Why this priority**: evita espera repetida e foi pedida recentemente.
 
-**Independent Test**: abrir duas partidas, voltar à lista, ver as duas na faixa, fechar o app e reabrir uma delas.
+**Independent Test**: abrir duas partidas, voltar à lista, ver as duas nas abas, fechar o app e reabrir uma delas.
 
 **Acceptance Scenarios**:
 
 1. **Given** uma análise em curso, **When** outra partida é aberta, **Then** a última aberta passa à frente e a anterior espera na fila.
 2. **Given** uma análise pronta com o mesmo motor e profundidade, **When** a partida é reaberta, **Then** o resultado aparece sem refazer.
-3. **Given** uma análise em curso, **When** o jogador clica em Parar ou no × da faixa, **Then** ela é cancelada sem afetar as outras.
+3. **Given** uma análise em curso, **When** o jogador clica em Parar ou no × da aba, **Then** ela é cancelada sem afetar as outras.
 
 ---
 
@@ -114,7 +114,7 @@ Verificar atualizações, com relatórios, planos e puzzles preservados.
 - **FR-003**: O app MUST mostrar resumo, gráfico, precisão geral e por fase, rating estimado, dicas, momentos-chave e tempo por lance.
 - **FR-004**: O app MUST permitir mover peças, criar, navegar e apagar variantes e subvariantes avaliadas.
 - **FR-005**: O app MUST permitir setas e círculos nas quatro cores, girar o tabuleiro e escolher a velocidade da animação.
-- **FR-006**: O app MUST manter uma fila de análises em segundo plano com a faixa de andamento abaixo do topo.
+- **FR-006**: O app MUST manter uma fila de análises em segundo plano com uma aba por partida aberta abaixo do topo, como num navegador: mostra o andamento, fica visível em todas as telas e só sai quando o jogador a fecha.
 - **FR-007**: O app MUST guardar análises completas, relatórios, planos, progresso dos puzzles e preferências.
 - **FR-008**: O app MUST gerar o relatório de perfil com as cinco abas atuais.
 - **FR-009**: O app MUST oferecer as profundidades atuais (12, 16 e 20; no perfil 10, 12 e 14).

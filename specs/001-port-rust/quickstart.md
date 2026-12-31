@@ -16,7 +16,7 @@
 
 ## Roteiro no portátil (Windows)
 1. Buscar um nick em cada site e abrir uma partida.
-2. Trocar de aba durante a análise e voltar pela faixa.
+2. Trocar de aba durante a análise e voltar pela aba da partida.
 3. Criar variante, subvariante, setas e círculos.
 4. Analisar 50 partidas no perfil, parar, continuar e resolver um puzzle.
 5. Fechar, reabrir e conferir o que ficou salvo.
