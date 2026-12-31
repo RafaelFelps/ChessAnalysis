@@ -2,8 +2,12 @@ use dioxus::prelude::*;
 use shakmaty::Color;
 
 use super::{
-    Dot, Pill,
-    components::{badge::*, button::*, icons::RotateCw},
+    Dot, Pill, Screen,
+    components::{
+        badge::*,
+        button::*,
+        icons::{Check, RotateCw},
+    },
     date,
     game_tabs::short_status,
     state::State,
@@ -22,7 +26,7 @@ enum Fetch {
 
 #[component]
 pub fn Games() -> Element {
-    let State { mut account, tabs, .. } = use_context();
+    let State { mut account, tabs, analysed, .. } = use_context();
     let state = use_context::<State>();
     let mut filter = use_signal(|| "all");
     let mut busy = use_signal(|| None::<Fetch>);
@@ -50,12 +54,19 @@ pub fn Games() -> Element {
     };
 
     let account = account.read();
-    let Some(a) = account.as_ref() else { return rsx! {} };
+    let Some(a) = account.as_ref() else {
+        return rsx! {
+            div { class: "mt-[10vh] text-center",
+                p { class: "mb-3 text-muted-foreground", "Escolha um jogador para ver as partidas dele." }
+                Button { onclick: move |_| state.show(Screen::Search), "Buscar jogador" }
+            }
+        };
+    };
     let list: Vec<_> = a.games.iter().filter(|g| filter() == "all" || g.time_class == filter()).collect();
     let lichess = a.site == Site::Lichess;
     let job = |url: &str| {
         let open = tabs.read().iter().copied().find(|o| o.raw.read().url == url && *o.user.read() == a.nick)?;
-        Some(short_status(state, open)).filter(|s| !s.is_empty())
+        Some(short_status(open)).filter(|s| !s.is_empty())
     };
     rsx! {
         section { class: "mb-4 flex items-center gap-3.5",
@@ -90,7 +101,7 @@ pub fn Games() -> Element {
         ul { class: "grid gap-2",
             for g in &list {
                 li { key: "{g.url}",
-                    GameRow { game: (*g).clone(), me: a.nick.clone(), job: job(&g.url), onclick: { let (g, nick) = ((*g).clone(), a.nick.clone()); move |_| state.open(g.clone(), &nick) } }
+                    GameRow { game: (*g).clone(), me: a.nick.clone(), job: job(&g.url), analysed: analysed.read().contains(&g.url), onclick: { let (g, nick) = ((*g).clone(), a.nick.clone()); move |_| state.open(g.clone(), &nick) } }
                 }
             }
         }
@@ -107,9 +118,9 @@ pub fn Games() -> Element {
     }
 }
 
-/// `me`: nick em minúsculas; `job`: andamento da análise em segundo plano
+/// `me`: nick em minúsculas; `job`: andamento da análise em segundo plano; `analysed`: abre na hora, com a análise guardada
 #[component]
-fn GameRow(game: RawGame, me: String, job: Option<String>, onclick: EventHandler<MouseEvent>) -> Element {
+fn GameRow(game: RawGame, me: String, job: Option<String>, analysed: bool, onclick: EventHandler<MouseEvent>) -> Element {
     let color = if game.white.username.to_lowercase() == me { Color::White } else { Color::Black };
     let (mine, opponent) = color.fold_wb((&game.white, &game.black), (&game.black, &game.white));
     let (label, stripe, pill) = match outcome_for(&game, &me) {
@@ -122,7 +133,7 @@ fn GameRow(game: RawGame, me: String, job: Option<String>, onclick: EventHandler
     rsx! {
         button {
             r#type: "button",
-            class: "grid w-full cursor-pointer grid-cols-[6px_64px_1fr_auto_auto] items-center gap-3.5 overflow-hidden rounded-xl border bg-card pr-3.5 text-left transition-colors hover:border-primary hover:bg-secondary focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+            class: "grid w-full cursor-pointer grid-cols-[6px_64px_1fr_auto_auto_auto] items-center gap-3.5 overflow-hidden rounded-xl border bg-card pr-3.5 text-left transition-colors hover:border-primary hover:bg-secondary focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
             onclick: move |e| onclick.call(e),
             span { class: "h-full {stripe}" }
             span { class: "py-2.5 text-center text-xs leading-tight text-muted-foreground",
@@ -139,6 +150,7 @@ fn GameRow(game: RawGame, me: String, job: Option<String>, onclick: EventHandler
                     {opening_name(&game)}
                 }
             }
+            span { class: "flex items-center gap-1 text-[13px] font-semibold text-primary", if analysed { Check { class: "size-4" } "Analisada" } }
             Badge { class: "border-transparent text-[13px] {pill}", variant: BadgeVariant::Outline, "{label}" }
             span { class: "min-w-[100px] text-right text-xs text-muted-foreground", {date(game.end_time, true)} }
         }

@@ -7,13 +7,10 @@ use super::components::{
 };
 use super::state::{Open, State, Status};
 
-/// Andamento em poucas palavras: "na fila", "carregando", "64%", "parada" ou nada, se já terminou
-pub fn short_status(state: State, open: Open) -> String {
-    if state.queued(open) {
-        return "na fila".into();
-    }
+/// Andamento em poucas palavras: "64%", "parada" ou nada, se já terminou
+pub fn short_status(open: Open) -> String {
     match &*open.status.read() {
-        Status::Loading => "carregando".into(),
+        Status::Loading => "0%".into(),
         Status::Running { done, total, .. } => format!("{}%", done * 100 / total),
         Status::Done { .. } => String::new(),
         Status::Stopped(_) => "parada".into(),
@@ -25,13 +22,16 @@ pub fn GameTabs() -> Element {
     let state = use_context::<State>();
     let current = state.current();
     let tabs = state.tabs.read();
+    if tabs.is_empty() {
+        return rsx! {};
+    }
     rsx! {
         nav { class: "border-b bg-[#171614]", "aria-label": "Partidas abertas",
             div { class: "mx-auto flex max-w-[1240px] gap-1 px-4 pt-1.5",
                 for (i, tab) in tabs.iter().copied().enumerate() {
                     {
                         let on = current == Some(tab);
-                        let status = short_status(state, tab);
+                        let status = short_status(tab);
                         let (opponent, rating) = tab.opponent();
                         let (ready, pct) = match &*tab.status.read() {
                             Status::Done { seen, .. } => (!seen, None),

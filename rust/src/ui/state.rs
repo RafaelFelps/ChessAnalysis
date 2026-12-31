@@ -5,9 +5,17 @@ use dioxus::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 use shakmaty::{Color, Move};
-use std::{cell::LazyCell, collections::HashMap, io, time::Instant};
+use std::{
+    cell::LazyCell,
+    collections::{HashMap, HashSet},
+    io,
+    time::Instant,
+};
 
-use super::{Screen, board::Arrow};
+use super::{
+    Screen,
+    board::{Arrow, toggle_mark},
+};
 use crate::{
     analysis::{Saved, analyze_game, evaluate_position, judge_one, pack_analysis, restore_analysis},
     engine::{parallel, search},
@@ -27,10 +35,14 @@ pub struct State {
     pub account: Signal<Option<Account>>,
     pub tabs: Signal<Vec<Open>>,
     pub active: Signal<usize>,
-    /// Havia uma partida na tela ao sair para o Perfil
+    /// Havia uma partida na tela ao sair para outra seção
     pub was_open: Signal<bool>,
     pub depth: Signal<u32>,
     pub animation: Signal<u32>,
+    /// Quantas análises de partidas guardar; 0 é sem limite
+    pub limit: Signal<u32>,
+    /// Endereços das partidas com análise guardada
+    pub analysed: Signal<HashSet<String>>,
 }
 
 /// Uma partida aberta. Copiar é barato: são só referências para os dados.
@@ -89,6 +101,8 @@ impl State {
             was_open: Signal::new(false),
             depth: Signal::new(pref("depth").unwrap_or(16)),
             animation: Signal::new(pref("anim").unwrap_or(220)),
+            limit: Signal::new(pref("limit").unwrap_or(1000)),
+            analysed: Signal::new(stored_keys(Shop::Analyses).into_iter().collect()),
         }
     }
 
@@ -105,11 +119,22 @@ impl State {
         open.turn.peek().raise();
     }
 
-    /// Em análise, mas atrás de outra partida
-    pub fn queued(&self, open: Open) -> bool {
-        let running = |o: &Open| matches!(&*o.status.read(), Status::Loading | Status::Running { .. });
-        let rank = |o: &Open| o.turn.read().rank();
-        running(&open) && self.tabs.read().iter().any(|o| running(o) && rank(o) > rank(&open))
+    /// Guarda a análise e, se passar do limite, apaga as mais antigas
+    fn keep(mut self, url: &str, saved: &Saved) {
+        store(Shop::Analyses, url, saved);
+        let limit = *self.limit.peek();
+        let removed = if limit > 0 { with_store(|s| s.trim(Shop::Analyses, limit)).unwrap_or_default() } else { vec![] };
+        let mut analysed = self.analysed.write();
+        analysed.insert(url.into());
+        removed.iter().for_each(|k| {
+            analysed.remove(k);
+        });
+    }
+
+    /// Apaga todas as análises de partidas. As do Perfil ficam.
+    pub fn forget_analyses(mut self) {
+        with_store(|s| s.clear(Shop::Analyses));
+        self.analysed.set(stored_keys(Shop::Analyses).into_iter().collect());
     }
 
     /// Volta à partida que estava aberta, ou à lista
@@ -174,10 +199,9 @@ impl State {
         (open, true)
     }
 
-    /// Mostra a análise guardada, se ela é deste motor e da profundidade escolhida agora
+    /// Mostra a análise guardada, em qualquer profundidade: para refazer há o botão "Analisar novamente"
     fn reopen(self, open: Open) -> bool {
-        let depth = *self.depth.peek();
-        let saved = stored::<Saved>(Shop::Analyses, &open.raw.peek().url).filter(|s| s.engine == ENGINE && s.depth == depth);
+        let saved = stored::<Saved>(Shop::Analyses, &open.raw.peek().url).filter(|s| s.engine == ENGINE);
         saved.is_some_and(|s| self.restore(open, s))
     }
 
@@ -206,13 +230,16 @@ impl State {
         }
     }
 
-    pub fn show_profile(mut self) {
-        self.screen.set(Screen::Profile);
+    /// Vai para outra seção e lembra se havia uma partida na tela
+    pub fn show(mut self, screen: Screen) {
+        if matches!(*self.screen.peek(), Screen::Games | Screen::Review) {
+            self.was_open.set(self.current().is_some());
+        }
+        self.screen.set(screen);
     }
 
     pub fn show_games(mut self) {
-        let screen = if self.account.peek().is_some() { Screen::Games } else { Screen::Search };
-        self.screen.set(screen);
+        self.screen.set(Screen::Games);
     }
 
     /// Analisa do começo, com a profundidade escolhida agora. Continua mesmo fora da tela.
@@ -244,7 +271,7 @@ impl State {
                 Ok(()) => {
                     let info = format!("{ENGINE} · profundidade {depth} · {}s", started.elapsed().as_secs_f64().round());
                     if let Some(saved) = pack_analysis(&game, ENGINE, depth, info.clone()) {
-                        store(Shop::Analyses, &open.raw.peek().url, &saved);
+                        self.keep(&open.raw.peek().url, &saved);
                     }
                     open.game.set(game);
                     let seen = self.current() == Some(open);
@@ -343,16 +370,10 @@ impl Open {
         }
     }
 
-    /// Desenha uma marca nesta posição, ou apaga a que já está ali. `None` limpa todas.
+    /// Marca a posição na tela
     pub fn mark(mut self, mark: Option<Arrow>) {
         let mut all = self.marks.write();
-        let marks = all.entry(*self.at.peek()).or_default();
-        let Some(mark) = mark else { return marks.clear() };
-        let repeated = marks.contains(&mark);
-        marks.retain(|m| (m.from, m.to) != (mark.from, mark.to));
-        if !repeated {
-            marks.push(mark);
-        }
+        toggle_mark(all.entry(*self.at.peek()).or_default(), mark);
     }
 
     pub fn step(mut self, forward: bool) {
@@ -400,28 +421,25 @@ thread_local! {
     }) };
 }
 
+/// `None` sem a pasta de dados ou se a operação falhar
+pub fn with_store<T>(run: impl FnOnce(&Store) -> rusqlite::Result<T>) -> Option<T> {
+    STORE.with(|s| run(s.as_ref()?).map_err(|e| eprintln!("Falha nos dados salvos: {e}")).ok())
+}
+
 pub fn stored<T: DeserializeOwned>(shop: Shop, key: &str) -> Option<T> {
-    STORE.with(|s| s.as_ref()?.get(shop, key).ok()?)
+    with_store(|s| s.get(shop, key)).flatten()
 }
 
 pub fn store(shop: Shop, key: &str, value: &impl Serialize) {
-    STORE.with(|s| {
-        if let Some(Err(e)) = s.as_ref().map(|s| s.put(shop, key, value)) {
-            eprintln!("{key} não foi salvo: {e}");
-        }
-    });
+    with_store(|s| s.put(shop, key, value));
 }
 
 pub fn stored_keys(shop: Shop) -> Vec<String> {
-    STORE.with(|s| s.as_ref()?.keys(shop).ok()).unwrap_or_default()
+    with_store(|s| s.keys(shop)).unwrap_or_default()
 }
 
 pub fn remove(shop: Shop, key: &str) {
-    STORE.with(|s| {
-        if let Some(Err(e)) = s.as_ref().map(|s| s.delete(shop, key)) {
-            eprintln!("{key} não foi apagado: {e}");
-        }
-    });
+    with_store(|s| s.delete(shop, key));
 }
 
 pub fn last_site() -> Site {

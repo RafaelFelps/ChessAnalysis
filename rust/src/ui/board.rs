@@ -23,6 +23,16 @@ impl Arrow {
     }
 }
 
+/// Desenha a marca, ou apaga a que já está ali. `None` limpa todas.
+pub fn toggle_mark(marks: &mut Vec<Arrow>, mark: Option<Arrow>) {
+    let Some(mark) = mark else { return marks.clear() };
+    let repeated = marks.contains(&mark);
+    marks.retain(|m| (m.from, m.to) != (mark.from, mark.to));
+    if !repeated {
+        marks.push(mark);
+    }
+}
+
 /// Coluna e linha na tela, de 0 a 7, a partir do canto superior esquerdo
 fn xy(sq: Square, flipped: bool) -> (u32, u32) {
     let (f, r) = (u32::from(sq.file()), u32::from(sq.rank()));
@@ -131,7 +141,7 @@ pub fn Board(
                                 class,
                                 "aria-label": "{sq}",
                                 "data-mine": mine,
-                                disabled: onmove.is_none(),
+                                disabled: onmove.is_none() && onmark.is_none(),
                                 onpointerdown: move |e| {
                                     let color = mark_color(e.modifiers());
                                     drawing.set((onmark.is_some() && e.trigger_button() == Some(MouseButton::Secondary)).then_some(Arrow { from: sq, to: sq, color }));

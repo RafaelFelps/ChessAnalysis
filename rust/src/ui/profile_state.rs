@@ -7,7 +7,10 @@ use dioxus::{
 use futures_util::stream::{self, StreamExt};
 use std::{collections::HashSet, io, pin::pin, rc::Rc, time::Instant};
 
-use super::state::{ENGINE, State, last_site, remove, set_last, store, stored, stored_keys};
+use super::{
+    state::{ENGINE, State, last_site, remove, set_last, store, stored, stored_keys},
+    training::Goal,
+};
 use crate::{
     engine::{parallel, search},
     jobs::Turn,
@@ -23,6 +26,10 @@ const MIN_GAMES: usize = 5;
 pub struct ProfileState {
     pub site: Signal<Site>,
     pub player: Signal<Option<Player>>,
+    /// A escolha das partidas, que continua a mesma depois de parar ou sair
+    pub classes: Signal<Vec<&'static str>>,
+    pub max: Signal<usize>,
+    pub depth: Signal<usize>,
     pub job: Signal<Option<Job>>,
     pub error: Signal<String>,
     /// Relatórios guardados, do mais novo ao mais antigo. O progresso de cada um pode estar atrasado.
@@ -64,6 +71,9 @@ impl ProfileState {
         Self {
             site: Signal::new(last_site()),
             player: Signal::new(None),
+            classes: Signal::new(vec![]),
+            max: Signal::new(300),
+            depth: Signal::new(12),
             job: Signal::new(None),
             error: Signal::new(String::new()),
             list: Signal::new(saved_reports()),
@@ -81,6 +91,11 @@ impl ProfileState {
             Ok(counts) if counts.is_empty() => self.error.set("Esse usuário não tem partidas públicas.".into()),
             Ok(counts) => {
                 set_last(site, &nick);
+                let same = self.player.peek().as_ref().is_some_and(|p| (p.site, &p.nick) == (site, &nick));
+                if !same {
+                    // começa com o ritmo mais jogado; no empate, o mais rápido
+                    self.classes.set(counts.iter().rev().max_by_key(|c| c.1).map(|c| c.0).into_iter().collect());
+                }
                 self.player.set(Some(Player { site, nick, counts }));
             }
             Err(e) => self.error.set(e),
@@ -228,6 +243,29 @@ impl ProfileState {
             change(saved);
             store(Shop::Reports, &saved.id(), saved);
         }
+    }
+
+    /// Conta mais um puzzle na tarefa do plano, mesmo com o relatório fechado
+    pub fn solve_drill(self, goal: &Goal) {
+        let (id, created_at) = &goal.report;
+        let solve = |s: &mut Saved| {
+            if s.created_at == *created_at {
+                s.progress.solve(goal.day, goal.task.0, goal.task.1, goal.count);
+            }
+        };
+        if self.open.peek().as_ref().is_some_and(|s| s.id() == *id) {
+            self.update(solve);
+        } else if let Some(mut saved) = stored::<Saved>(Shop::Reports, id) {
+            solve(&mut saved);
+            store(Shop::Reports, id, &saved);
+        }
+    }
+
+    pub fn show_plan(mut self, id: &str) {
+        if self.open.peek().as_ref().is_none_or(|s| s.id() != id) {
+            self.open_saved(id);
+        }
+        self.tab.set("plan".into());
     }
 
     /// Abre uma partida do relatório, depois do lance `at`, com a análise que o perfil já fez

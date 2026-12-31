@@ -120,6 +120,14 @@ description: "Tarefas do port para Rust"
 
 ---
 
+## Ajustes pedidos nos testes das fases 6 e 7
+
+- [X] T052 Trocar a barra superior pelo menu lateral compacto escolhido pelo Rafael, em `rust/src/ui/mod.rs`
+- [X] T053 Mostrar a porcentagem nas abas em espera e "Analisada" na lista; análise guardada abre em qualquer profundidade
+- [X] T054 Criar Configurações (`rust/src/ui/settings.rs`): profundidade, animação, tamanho, limite e exclusão das análises; as do Perfil não contam
+- [X] T055 Perfil: manter a escolha ao parar, mostrar o número da profundidade, trocar "Pontos" por "Aproveitamento", botão para sair e marcas nos puzzles
+- [X] T056 Tela Puzzles com a base do Lichess (`rust/src/training.rs`, `rust/ferramentas/puzzles.py`), e tarefas do plano que levam ao tema e se completam sozinhas
+
 ## Phase 8: User Story 5 - Instalar, atualizar e trazer os dados (P3)
 
 **Goal**: troca sem perda

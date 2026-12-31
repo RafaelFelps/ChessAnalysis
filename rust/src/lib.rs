@@ -9,4 +9,5 @@ pub mod lines;
 pub mod profile;
 pub mod sources;
 pub mod store;
+pub mod training;
 pub mod ui;

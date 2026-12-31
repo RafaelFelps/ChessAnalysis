@@ -8,7 +8,9 @@ mod profile;
 mod profile_state;
 mod review;
 mod search;
+mod settings;
 mod state;
+mod training;
 
 use chrono::{Datelike, Local, TimeZone};
 use dioxus::desktop::{Config, LogicalSize, WindowBuilder, tao::window::Icon, use_asset_handler, wry::http::Response};
@@ -16,10 +18,12 @@ use dioxus::prelude::*;
 use shakmaty::Color;
 
 use crate::{analysis::Class, sources::Site, store::data_dir};
-use components::{button::*, select::*};
+use components::{button::*, icons::*, select::*};
 use game_tabs::GameTabs;
 use profile_state::ProfileState;
 use state::{State, set_pref};
+use std::time::Duration;
+use training::TrainingState;
 
 pub use dioxus::desktop::wry::webview_version;
 
@@ -53,6 +57,8 @@ enum Screen {
     Games,
     Review,
     Profile,
+    Training,
+    Settings,
 }
 
 /// Teclado e mouse da tela da partida. Campos de texto e menus abertos continuam com as deles.
@@ -138,7 +144,8 @@ fn App() -> Element {
     });
     let state = use_context_provider(State::new);
     let report = use_context_provider(ProfileState::new).report;
-    let State { mut screen, mut was_open, .. } = state;
+    use_context_provider(TrainingState::new);
+    let State { screen, .. } = state;
     use_future(move || async move {
         let mut keys = document::eval(KEYS);
         while let Ok(key) = keys.recv::<String>().await {
@@ -152,28 +159,21 @@ fn App() -> Element {
         let _ = (screen(), (state.active)(), report.read().is_some());
         document::eval("window.scrollTo(0, 0)");
     });
-    let tab = |on: bool| if on { ButtonVariant::Secondary } else { ButtonVariant::Ghost };
-    let on_profile = screen() == Screen::Profile;
+    let on_games = matches!(screen(), Screen::Games | Screen::Review);
 
     rsx! {
-        div { class: "dark min-h-screen",
-            header { class: "flex flex-wrap items-center gap-4 bg-[#171614] px-5 py-2.5",
-                button { r#type: "button", class: "flex cursor-pointer items-center gap-2 text-[17px] font-bold", onclick: move |_| screen.set(Screen::Search),
-                    img { class: "w-[30px]", src: "/pieces/wN.svg", alt: "" }
-                    "Análise de Partidas"
+        div { class: "dark flex min-h-screen",
+            nav { class: "sticky top-0 flex h-screen w-24 flex-none flex-col gap-1 border-r bg-[#171614] px-1.5 py-3", "aria-label": "Seções",
+                img { class: "mx-auto mb-3 w-9", src: "/pieces/wN.svg", alt: "" }
+                MenuItem { label: "Início", active: screen() == Screen::Search, onclick: move |_| state.show(Screen::Search), House {} }
+                MenuItem { label: "Partidas", active: on_games, onclick: move |_| if on_games { state.show_games() } else { state.back_to_matches() }, List {} }
+                MenuItem { label: "Puzzles", active: screen() == Screen::Training, onclick: move |_| state.show(Screen::Training), Target {} }
+                MenuItem { label: "Perfil", active: screen() == Screen::Profile, onclick: move |_| state.show(Screen::Profile), User {} }
+                div { class: "mt-auto",
+                    MenuItem { label: "Configurações", active: screen() == Screen::Settings, onclick: move |_| state.show(Screen::Settings), Sliders {} }
                 }
-                nav { class: "mr-auto flex gap-1", "aria-label": "Seções",
-                    Button { variant: tab(!on_profile), aria_pressed: !on_profile, onclick: move |_| if on_profile { state.back_to_matches() } else { state.show_games() }, "Partidas" }
-                    Button { variant: tab(on_profile), aria_pressed: on_profile, onclick: move |_| {
-                        if !on_profile {
-                            was_open.set(state.current().is_some());
-                        }
-                        state.show_profile();
-                    }, "Perfil" }
-                }
-                Setting { label: "Profundidade", name: "depth", value: state.depth, options: DEPTHS }
-                Setting { label: "Animação", name: "anim", value: state.animation, options: ANIMATIONS }
             }
+            div { class: "min-w-0 flex-1",
             GameTabs {}
             main { class: "mx-auto max-w-[1240px] px-4 pt-6 pb-12",
                 match screen() {
@@ -183,8 +183,27 @@ fn App() -> Element {
                     Screen::Profile => rsx! {
                         if let Some(report) = report() { profile::ProfileReport { report: report } } else { profile::Setup {} }
                     },
+                    Screen::Training => rsx! { training::Training {} },
+                    Screen::Settings => rsx! { settings::Settings {} },
                 }
             }
+            }
+        }
+    }
+}
+
+/// Item do menu lateral: ícone com o nome embaixo
+#[component]
+fn MenuItem(label: &'static str, active: bool, onclick: EventHandler<MouseEvent>, children: Element) -> Element {
+    let tone = if active { "[&_svg]:text-primary" } else { "text-muted-foreground" };
+    rsx! {
+        Button {
+            class: "h-auto w-full flex-col gap-1 px-0 py-2.5 text-[11px] [&_svg:not([class*='size-'])]:size-[22px] {tone}",
+            variant: if active { ButtonVariant::Secondary } else { ButtonVariant::Ghost },
+            aria_pressed: active,
+            onclick,
+            {children}
+            "{label}"
         }
     }
 }
@@ -195,11 +214,10 @@ const ANIMATIONS: &[(&str, u32)] = &[("Desligada", 0), ("Rápida", 120), ("Norma
 
 /// Escolha guardada entre uma abertura e outra. `name`: a chave nas preferências
 #[component]
-fn Setting(label: &'static str, name: &'static str, value: Signal<u32>, options: &'static [(&'static str, u32)]) -> Element {
+fn SettingSelect(label: &'static str, name: &'static str, value: Signal<u32>, options: &'static [(&'static str, u32)]) -> Element {
     let chosen = options.iter().find(|o| o.1 == *value.peek()).map(|o| o.0.to_string());
     rsx! {
-        div { class: "flex items-center gap-2 text-[13px] text-muted-foreground",
-            "{label}"
+        div { class: "text-[13px] text-muted-foreground", title: label,
             Select {
                 class: "w-36",
                 default_value: chosen,
@@ -268,6 +286,33 @@ fn SiteChoice(site: Signal<Site>) -> Element {
                     {s.name()}
                 }
             }
+        }
+    }
+}
+
+/// Só age no segundo clique, para nada ser apagado por engano. Sem confirmar, volta ao normal.
+#[component]
+fn ConfirmButton(label: &'static str, title: &'static str, #[props(default)] class: &'static str, onconfirm: EventHandler<()>) -> Element {
+    let mut sure = use_signal(|| false);
+    let onclick = move |_| {
+        if sure() {
+            sure.set(false);
+            return onconfirm.call(());
+        }
+        sure.set(true);
+        spawn(async move {
+            tokio::time::sleep(Duration::from_secs(4)).await;
+            sure.set(false);
+        });
+    };
+    rsx! {
+        Button {
+            class,
+            variant: if sure() { ButtonVariant::Destructive } else { ButtonVariant::Outline },
+            size: ButtonSize::Sm,
+            title,
+            onclick,
+            if sure() { "Confirmar exclusão" } else { "{label}" }
         }
     }
 }

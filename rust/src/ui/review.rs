@@ -3,7 +3,7 @@ use dioxus::prelude::*;
 use shakmaty::Color;
 
 use super::{
-    ClassIcon, Dot, Heading, Headline, PhaseBar,
+    ClassIcon, DEPTHS, Dot, Heading, Headline, PhaseBar, Screen, SettingSelect,
     board::{Arrow, Board, GREEN, RED},
     components::{button::*, card::*, icons::*, progress::Progress, table::*, tabs::*},
     moves::Moves,
@@ -83,12 +83,13 @@ pub fn Review(open: Open) -> Element {
             }
             Card { class: "gap-3 p-3.5",
                 div { class: "flex flex-wrap items-center gap-2",
-                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| if from_profile() { state.show_profile() } else { state.show_games() }, ArrowLeft {} if from_profile() { "Perfil" } else { "Partidas" } }
-                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Refaz a análise com a profundidade selecionada no topo", onclick: move |_| state.analyse(open),
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, onclick: move |_| if from_profile() { state.show(Screen::Profile) } else { state.show_games() }, ArrowLeft {} if from_profile() { "Perfil" } else { "Partidas" } }
+                    Button { variant: ButtonVariant::Outline, size: ButtonSize::Sm, title: "Refaz a análise com a profundidade ao lado", onclick: move |_| state.analyse(open),
                         RotateCw {} "Analisar novamente"
                     }
-                    Button { class: "ml-auto px-0 text-[13px] font-normal text-muted-foreground", variant: ButtonVariant::Link, size: ButtonSize::Sm, href: raw.url.clone(),
-                        "ver no {site_name(raw.platform.as_deref().unwrap_or(\"\"))}" ExternalLink {}
+                    SettingSelect { label: "Profundidade", name: "depth", value: state.depth, options: DEPTHS }
+                    Button { class: "ml-auto px-0 text-[13px] font-normal text-muted-foreground", variant: ButtonVariant::Link, size: ButtonSize::Sm, title: "Ver a partida no site", href: raw.url.clone(),
+                        "{site_name(raw.platform.as_deref().unwrap_or(\"\"))}" ExternalLink {}
                     }
                 }
                 ProgressCard { open }

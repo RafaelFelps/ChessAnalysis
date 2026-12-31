@@ -11,6 +11,8 @@ mod report;
 mod style;
 
 pub use digest::{Cache, Digest, GameError, Theme, digest_game, digest_key};
+#[cfg(test)]
+pub use plan::drills;
 pub use plan::{Day, Week, build_plan};
 pub use puzzles::{Puzzle, build_puzzles};
 pub use report::{Example, Opening, Report, build_report};
@@ -48,4 +50,68 @@ pub struct Progress {
     pub puzzles: HashMap<String, bool>,
     /// Dias do plano concluídos
     pub days: Vec<u32>,
+    /// Tarefas concluídas nos outros dias, como (dia, posição)
+    #[serde(default)]
+    pub tasks: Vec<(u32, usize)>,
+    /// Puzzles do tema já resolvidos em cada dia
+    #[serde(default)]
+    pub drills: HashMap<u32, u32>,
+}
+
+impl Progress {
+    pub fn task_done(&self, day: u32, task: usize) -> bool {
+        self.days.contains(&day) || self.tasks.contains(&(day, task))
+    }
+
+    pub fn set_day(&mut self, day: u32, done: bool) {
+        self.days.retain(|d| *d != day);
+        self.tasks.retain(|t| t.0 != day);
+        if done {
+            self.days.push(day);
+        } else {
+            self.drills.remove(&day);
+        }
+    }
+
+    /// O dia fica concluído junto com a última das `count` tarefas
+    pub fn set_task(&mut self, day: u32, task: usize, count: usize, done: bool) {
+        let list: Vec<usize> = (0..count).filter(|i| if *i == task { done } else { self.task_done(day, *i) }).collect();
+        self.days.retain(|d| *d != day);
+        self.tasks.retain(|t| t.0 != day);
+        if list.len() == count {
+            self.days.push(day);
+        } else {
+            self.tasks.extend(list.into_iter().map(|i| (day, i)));
+        }
+    }
+
+    /// Mais um puzzle do dia resolvido; ao chegar em `goal`, a tarefa fica concluída
+    pub fn solve(&mut self, day: u32, task: usize, count: usize, goal: u32) {
+        let solved = self.drills.entry(day).or_default();
+        *solved += 1;
+        if *solved >= goal {
+            self.set_task(day, task, count, true);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Progress;
+
+    #[test]
+    fn tarefas_completam_o_dia() {
+        let mut p: Progress = serde_json::from_str(r#"{"puzzles":{},"days":[2]}"#).unwrap(); // guardado antes de haver tarefas
+        assert!(p.task_done(2, 1));
+        p.solve(1, 0, 2, 2);
+        assert!(!p.task_done(1, 0));
+        p.solve(1, 0, 2, 2);
+        assert!(p.task_done(1, 0) && !p.task_done(1, 1));
+        p.set_task(1, 1, 2, true);
+        assert_eq!(p.days, [2, 1]);
+        p.set_task(2, 0, 2, false);
+        assert_eq!((p.days.as_slice(), p.tasks.as_slice()), (&[1][..], &[(2, 1)][..]));
+        p.set_day(1, false);
+        assert!(p.days.is_empty() && p.drills.is_empty() && !p.task_done(1, 1));
+    }
 }

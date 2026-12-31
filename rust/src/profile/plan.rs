@@ -152,6 +152,12 @@ const FOCUSES: [Focus; 8] = [
     },
 ];
 
+/// Todos os exercícios que um plano pode ter
+#[cfg(test)]
+pub fn drills() -> impl Iterator<Item = &'static str> {
+    FOCUSES.iter().flat_map(|f| f.drills)
+}
+
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
