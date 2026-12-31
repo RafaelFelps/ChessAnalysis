@@ -36,7 +36,6 @@ pub struct Skill {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RatingPoint {
-    pub url: String,
     pub end_time: i64,
     pub rating: f64,
     pub opponent: String,
@@ -200,7 +199,7 @@ pub fn build_overview(games: &[Digest], report: &Report) -> Overview {
     let mut ratings: Vec<(String, Vec<RatingPoint>)> = vec![];
     for g in &games {
         let Some(rating) = (if g.color == 'w' { &g.raw.white } else { &g.raw.black }).rating else { continue };
-        let point = RatingPoint { url: g.raw.url.clone(), end_time: g.raw.end_time, rating, opponent: g.opponent.clone() };
+        let point = RatingPoint { end_time: g.raw.end_time, rating, opponent: g.opponent.clone() };
         match ratings.iter_mut().find(|r| r.0 == g.raw.time_class) {
             Some(list) => list.1.push(point),
             None => ratings.push((g.raw.time_class.clone(), vec![point])),

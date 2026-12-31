@@ -172,12 +172,10 @@ fn axis(low: f64, high: f64) -> (f64, f64, f64) {
 
 #[component]
 fn RatingCard(ratings: Vec<(String, Vec<RatingPoint>)>) -> Element {
-    let (profile, state) = (use_context::<ProfileState>(), use_context::<State>());
     let mut chosen = use_signal(|| 0);
     let mut hover = use_signal(|| None::<usize>);
     let mut width = use_signal(|| 1.0);
     let Some((_, points)) = ratings.get(chosen()) else { return rsx! {} };
-    let points = Rc::new(points.clone());
     let last = points.len() - 1;
     let ends = points.iter().fold((f64::MAX, f64::MIN), |m, p| (m.0.min(p.rating), m.1.max(p.rating)));
     let (bottom, top, step) = axis(ends.0, ends.1);
@@ -198,7 +196,7 @@ fn RatingCard(ratings: Vec<(String, Vec<RatingPoint>)>) -> Element {
             div { class: "mb-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2",
                 div {
                     h3 { class: "text-[15px] font-bold", "Evolução do rating" }
-                    p { class: MUTED, "Rating em cada partida analisada. Passe o mouse para ver a partida e clique para abri-la." }
+                    p { class: MUTED, "Rating em cada partida analisada. Passe o mouse para ver a partida." }
                     if ratings.len() > 1 {
                         div { class: "mt-2 flex flex-wrap gap-1.5",
                             for (i, (class, list)) in ratings.iter().enumerate() {
@@ -218,8 +216,8 @@ fn RatingCard(ratings: Vec<(String, Vec<RatingPoint>)>) -> Element {
                     for k in 0..=lines { span { key: "{k}", class: "absolute right-0 -translate-y-1/2", style: "top:{100.0 - k as f64 / lines as f64 * 100.0}%", "{bottom + step * k as f64}" } }
                 }
                 div {
-                    class: "relative h-36 cursor-pointer",
-                    "aria-label": "Gráfico do rating: clique para abrir a partida",
+                    class: "relative h-36",
+                    "aria-label": "Gráfico do rating",
                     onmousemove: move |e| {
                         let i = Some(under(&e));
                         if *hover.peek() != i {
@@ -228,7 +226,6 @@ fn RatingCard(ratings: Vec<(String, Vec<RatingPoint>)>) -> Element {
                     },
                     onmouseleave: move |_| hover.set(None),
                     onresize: move |e| if let Ok(size) = e.get_border_box_size() { width.set(size.width) },
-                    onclick: { let points = points.clone(); move |e: MouseEvent| profile.open_game(state, &points[under(&e)].url, usize::MAX) },
                     for k in 0..=lines { span { key: "{k}", class: "pointer-events-none absolute inset-x-0 h-px bg-border", style: "top:{k as f64 / lines as f64 * 100.0}%" } }
                     svg { class: "pointer-events-none relative block size-full overflow-visible", view_box: "0 0 100 100", preserve_aspect_ratio: "none",
                         polygon { points: "0,100 {line}100,100", fill: "var(--primary)", opacity: "0.14" }
