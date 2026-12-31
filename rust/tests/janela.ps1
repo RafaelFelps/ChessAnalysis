@@ -16,7 +16,12 @@ function Photo($name) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($img); $g.CopyFromScreen(0, 0, 0, 0, $img.Size)
-  $img.Save((Join-Path (Resolve-Path $Out) "$name.png")); $g.Dispose(); $img.Dispose()
+  $img.Save((Join-Path (Resolve-Path $Out) "$name.png"))
+  # cópia pequena no log, para conferir a tela sem baixar o artefato
+  $small = New-Object System.Drawing.Bitmap $img, ([int]($b.Width * 0.7)), ([int]($b.Height * 0.7))
+  $mem = New-Object System.IO.MemoryStream; $small.Save($mem, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  "FOTO $name $([Convert]::ToBase64String($mem.ToArray()))"
+  $g.Dispose(); $img.Dispose(); $small.Dispose()
 }
 
 $clock = [System.Diagnostics.Stopwatch]::StartNew()

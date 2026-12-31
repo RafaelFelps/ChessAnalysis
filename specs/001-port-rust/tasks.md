@@ -47,7 +47,7 @@ description: "Tarefas do port para Rust"
 - [X] T015 [P] Montar a tela da partida, abas Resumo e Lances, em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
 - [X] T016 [P] Montar a aba Perfil e as cinco abas do relatório em `rust/src/ui/profile.rs`
 - [X] T017 Enviar ao Rafael as imagens das telas ao lado das atuais
-- [ ] T051 Deixar mais visível a mudança de cor dos botões ao passar o mouse, em `rust/src/ui/components/button.rs`, e pôr o mesmo fade nas barras do perfil, nas semanas do plano (`rust/src/ui/profile.rs`) e nos lances das variantes (`rust/src/ui/moves.rs`)
+- [X] T051 Deixar mais visível a mudança de cor dos botões ao passar o mouse, em `rust/src/ui/components/button.rs`, e pôr o mesmo fade nas barras do perfil, nas semanas do plano (`rust/src/ui/profile.rs`) e nos lances das variantes (`rust/src/ui/moves.rs`)
 
 **PARADA**: as fases seguintes esperam a aprovação do visual
 
@@ -59,12 +59,12 @@ description: "Tarefas do port para Rust"
 
 **Independent Test**: roteiro 1 de `quickstart.md`
 
-- [ ] T018 [US1] Implementar `rust/src/sources.rs`: os dois sites, paginação, Atualizar, mensagens de erro, conforme `data-model.md` `Game.platform`, `Game.pgn` e `Game.time_class`
-- [ ] T019 [US1] Ligar busca, preferências e lista em `rust/src/ui/search.rs` e `rust/src/ui/games.rs`
-- [ ] T020 [US1] Implementar o tabuleiro em `rust/src/ui/board.rs`: posição, destaque, selo, seta do melhor lance, girar e animação
-- [ ] T021 [US1] Ligar a análise com andamento, barra de avaliação, Resumo, gráfico e Lances em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
-- [ ] T022 [US1] Navegação por botões e teclado, link da partida e Analisar novamente em `rust/src/ui/review.rs`
-- [ ] T023 [US1] Instância única e aviso de WebView2 ausente em `rust/src/main.rs`
+- [X] T018 [US1] Implementar `rust/src/sources.rs`: os dois sites, paginação, Atualizar, mensagens de erro, conforme `data-model.md` `Game.platform`, `Game.pgn` e `Game.time_class`
+- [X] T019 [US1] Ligar busca, preferências e lista em `rust/src/ui/search.rs` e `rust/src/ui/games.rs`
+- [X] T020 [US1] Implementar o tabuleiro em `rust/src/ui/board.rs`: posição, destaque, selo, seta do melhor lance, girar e animação
+- [X] T021 [US1] Ligar a análise com andamento, barra de avaliação, Resumo, gráfico e Lances em `rust/src/ui/review.rs` e `rust/src/ui/moves.rs`
+- [X] T022 [US1] Navegação por botões e teclado, link da partida e Analisar novamente em `rust/src/ui/review.rs`
+- [X] T023 [US1] Instância única e aviso de WebView2 ausente em `rust/src/main.rs`
 - [ ] T024 [US1] Gerar o portátil de teste com motor embutido em `rust/src/engine.rs` e `.github/workflows/rust.yml`
 
 **Checkpoint**: Rafael testa o portátil no Windows

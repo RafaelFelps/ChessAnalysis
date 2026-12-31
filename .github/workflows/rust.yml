@@ -43,6 +43,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+          cache-on-failure: true
       - name: Baixa o Stockfish 19 oficial e confere o arquivo
         env:
           GH_TOKEN: ${{ github.token }}
