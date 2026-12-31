@@ -87,6 +87,7 @@ jobs:
           ls -l saida
       - name: Confere a atualização a partir da 1.7.0, como o botão dela faz
         shell: pwsh
+        timeout-minutes: 8
         run: pacotes/confere-instalador.ps1 "saida/AnaliseDePartidas-Setup-$env:VERSION.exe"
       - uses: actions/upload-artifact@v4
         with:
