@@ -52,7 +52,7 @@ pub fn GameTabs(tabs: Vec<GameTab>, active: Option<usize>, onopen: EventHandler<
                                     onclick: move |_| onopen.call(i),
                                     if tab.progress == Progress::Ready { Check { class: "size-4 text-primary" } }
                                     span { class: if on { "truncate" } else { "truncate text-muted-foreground" }, "vs {tab.opponent}" }
-                                    if !status.is_empty() { b { class: "ml-auto text-xs text-primary tabular-nums", "{status}" } }
+                                    if !status.is_empty() { b { class: "ml-auto text-primary tabular-nums", "{status}" } }
                                 }
                                 Button {
                                     class: "mr-1 size-6 rounded-full text-muted-foreground",

@@ -52,7 +52,7 @@ pub fn Setup(onopen: EventHandler<()>) -> Element {
                         p { class: "mb-2 font-semibold", "Quais ritmos analisar?" }
                         div { class: "flex flex-wrap gap-2",
                             for (i, (name, n)) in [("Bullet", "864"), ("Blitz", "2.479"), ("Rápida", "717")].into_iter().enumerate() {
-                                super::Pill { key: "{name}", active: speeds()[i], onclick: move |_| { let on = speeds()[i]; speeds.write()[i] = !on; }, "{name}" small { class: "font-normal opacity-75", "{n}" } }
+                                super::Pill { key: "{name}", active: speeds()[i], onclick: move |_| { let on = speeds()[i]; speeds.write()[i] = !on; }, span { "{name} " small { class: "font-normal opacity-75", "{n}" } } }
                             }
                         }
                     }
@@ -308,7 +308,7 @@ fn Errors(report: Report) -> Element {
             for m in report.moves {
                 BarRow {
                     key: "{m.color}{m.san}",
-                    label: rsx! { "{m.san}" small { class: "font-normal text-muted-foreground", if m.color == 'w' { "de brancas" } else { "de pretas" } } },
+                    label: rsx! { span { "{m.san} " small { class: "font-normal text-muted-foreground", if m.color == 'w' { "de brancas" } else { "de pretas" } } } },
                     n: m.games,
                     max: moves_max,
                     note: plural(m.losses, "derrota", "derrotas"),
