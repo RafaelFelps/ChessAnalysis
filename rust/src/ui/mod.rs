@@ -56,6 +56,7 @@ enum Screen {
 }
 
 /// Teclado e mouse da tela da partida. Campos de texto e menus abertos continuam com as deles.
+/// Teclado, linha do gráfico e arraste das peças: o que precisa responder na hora, sem passar pelo Rust
 const KEYS: &str = "document.addEventListener('keydown', (e) => {
   if (!document.getElementById('review') || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input')
     || document.querySelector('[data-name=SelectContent][data-state=open]')) return;
@@ -66,7 +67,59 @@ const KEYS: &str = "document.addEventListener('keydown', (e) => {
 // a linha do gráfico segue o mouse direto na página, sem esperar o Rust
 document.addEventListener('mousemove', (e) => {
   const graph = e.target.closest?.('#graph');
-  graph?.style.setProperty('--mouse', `${e.clientX - graph.getBoundingClientRect().left}px`);
+  if (!graph) return;
+  const box = graph.getBoundingClientRect(), x = e.clientX - box.left;
+  graph.style.setProperty('--mouse', `${x}px`);
+  // a altura do gráfico ali, entre as duas posições vizinhas; o primeiro e o último ponto só fecham o desenho
+  const points = graph.querySelector('polygon').points, last = points.numberOfItems - 3;
+  if (last < 1) return;
+  const place = Math.min(Math.max(x / box.width, 0), 1) * last, i = Math.min(Math.floor(place), last - 1);
+  const [a, b] = [points.getItem(i + 1).y, points.getItem(i + 2).y];
+  graph.style.setProperty('--mouse-y', `${a + (b - a) * (place - i)}%`);
+});
+// arrastar peças: a página move o desenho, e o Rust só recebe os cliques nas casas de saída e de chegada
+let drag = null;
+document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.board')) e.preventDefault(); });
+document.addEventListener('pointerdown', (e) => {
+  const from = e.button === 0 && e.target.closest?.('.sq[data-mine=true]');
+  if (from) drag = { from, img: from.querySelector('img'), x: e.clientX, y: e.clientY, moving: false };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!(e.buttons & 1)) return endDrag();
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moving) {
+    if (Math.hypot(dx, dy) < 4) return;
+    drag.moving = true;
+    drag.img.classList.add('dragging');
+    if (!drag.from.classList.contains('sel')) drag.from.click();
+  }
+  drag.img.style.translate = `${dx}px ${dy}px`;
+});
+function endDrag() {
+  const img = drag.img;
+  drag = null;
+  img.classList.remove('dragging');
+  img.style.translate = '';
+}
+document.addEventListener('pointercancel', () => drag && endDrag());
+document.addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const { from, img, moving } = drag;
+  const to = moving && document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq');
+  if (!to || to === from || to.parentElement !== from.parentElement || !to.querySelector('.hint')) return endDrag();
+  drag = null;
+  to.click();
+  // a peça espera na casa de chegada até o Rust redesenhar, e então não desliza de novo
+  let frames = 12;
+  const settle = () => {
+    to.querySelector('img')?.getAnimations().forEach((a) => a.finish());
+    if (frames-- && img.isConnected) return requestAnimationFrame(settle);
+    img.classList.remove('dragging');
+    img.style.translate = '';
+    to.querySelector('img')?.getAnimations().forEach((a) => a.finish());
+  };
+  settle();
 });
 await new Promise(() => {});";
 

@@ -1,12 +1,12 @@
 //! Tela da partida: tabuleiro, card do lance, Resumo e Lances.
 use dioxus::prelude::*;
-use shakmaty::{Chess, Color};
+use shakmaty::Color;
 
 use super::{
     ClassIcon, Dot, Heading, Headline, PhaseBar,
     board::{Arrow, Board, GREEN, RED},
     components::{button::*, card::*, icons::*, progress::Progress, table::*, tabs::*},
-    moves::{At, Moves},
+    moves::Moves,
     site_name,
     state::{Open, State, Status},
 };
@@ -14,6 +14,7 @@ use crate::{
     analysis::{Class, Eval, Summary, estimate_rating, fixed, format_eval},
     game::{Game, Phase, Ply},
     insights::{build_insights, describe_move},
+    lines::At,
     sources::{Outcome, RawGame, outcome_for},
 };
 
@@ -21,25 +22,26 @@ use crate::{
 #[component]
 pub fn Review(open: Open) -> Element {
     let state = use_context::<State>();
-    let Open { raw, me, game, mut at, mut line, mut flipped, .. } = open;
+    let Open { raw, me, game, mut at, mut flipped, .. } = open;
     let raw = raw.read();
     let status = open.status.read();
 
     let g = game.read();
     let analysed = g.summary.is_some();
-    let var = line();
-    // lance atual, avaliação atual e lance da partida onde o relógio está
-    let (ply, eval, best_eval, base): (Option<Ply>, Option<Eval>, Option<Eval>, usize) = match (at(), &var) {
-        (At::Line(k), Some(l)) => (l.moves.get(k - 1).cloned(), l.evals.get(k).cloned(), l.evals.get(k - 1).cloned(), l.base),
-        (At::Game(k), _) => (
-            k.checked_sub(1).map(|i| g.plies[i].clone()),
-            g.evals.get(k).cloned(),
-            k.checked_sub(1).and_then(|i| g.evals.get(i).cloned()),
-            k,
-        ),
-        (At::Line(_), None) => (None, None, None, 0),
-    };
-    let pos: Chess = ply.as_ref().map_or_else(|| g.start.clone(), |p| p.after.clone());
+    let lines = open.lines.read();
+    // lance atual, avaliação antes e depois dele e lance da partida onde o relógio está
+    let ply = lines.ply(&g, at()).cloned();
+    let eval = lines.eval(&g, at()).cloned();
+    let best_eval = match at() {
+        At::Game(k) => k.checked_sub(1).map(At::Game),
+        At::Line(id, k) => k.checked_sub(1).map(|k| At::Line(id, k)),
+    }
+    .and_then(|before| lines.eval(&g, before).cloned());
+    let base = lines.root(at());
+    let line = if let At::Line(id, _) = at() { lines.get(id) } else { None };
+    // um lance de variante que o motor ainda não avaliou
+    let waiting = ply.clone().filter(|p| line.is_some() && p.judged.is_none());
+    let pos = lines.position(&g, at()).clone();
     let shown = ply.clone().filter(|p| p.judged.is_some());
     let judged = shown.as_ref().and_then(|p| p.judged.as_ref());
     let arrows = match (judged, &best_eval) {
@@ -47,12 +49,6 @@ pub fn Review(open: Open) -> Element {
             before.best.as_deref().and_then(|b| Arrow::from_uci(b, GREEN)).into_iter().collect()
         }
         _ => vec![],
-    };
-    let remove_line = move |()| {
-        if matches!(at(), At::Line(_)) {
-            at.set(At::Game(base));
-        }
-        line.set(None);
     };
     let top = if flipped() { Color::White } else { Color::Black };
     let nav = "w-full h-11";
@@ -62,7 +58,7 @@ pub fn Review(open: Open) -> Element {
             section { class: "sticky top-3 min-w-0 max-[900px]:static",
                 PlayerBar { game, color: top, ply: base }
                 div { class: "flex gap-2",
-                    EvalBar { eval: eval.clone(), flipped: flipped() }
+                    EvalBar { eval: eval.clone().or_else(|| best_eval.clone()), pending: eval.is_none() && line.is_some(), flipped: flipped() }
                     Board {
                         pos,
                         flipped: flipped(),
@@ -70,9 +66,13 @@ pub fn Review(open: Open) -> Element {
                         arrows,
                         badge: shown.as_ref().and_then(|p| Some((p.to, p.cls()?))),
                         animation: (state.animation)(),
+                        marks: open.marks.read().get(&at()).cloned().unwrap_or_default(),
+                        onmove: move |m| open.play(m),
+                        onmark: move |m| open.mark(m),
                     }
                 }
                 PlayerBar { game, color: !top, ply: base }
+                p { class: "mt-1.5 ml-[34px] text-xs text-muted-foreground", "Arraste ou clique numa peça para testar outro lance. Botão direito: marca a casa ou, arrastando, desenha uma seta. Shift, Ctrl e Alt mudam a cor." }
                 div { class: "mt-2.5 ml-[34px] grid grid-cols-5 gap-1.5",
                     Button { class: nav, variant: ButtonVariant::Secondary, title: "Início (↑ ou Home)", aria_label: "Início", onclick: move |_| at.set(At::Game(0)), ChevronFirst {} }
                     Button { class: nav, variant: ButtonVariant::Secondary, title: "Anterior (←)", aria_label: "Anterior", onclick: move |_| open.step(false), ChevronLeft {} }
@@ -92,11 +92,19 @@ pub fn Review(open: Open) -> Element {
                     }
                 }
                 ProgressCard { open }
-                if let (At::Line(_), Some(l)) = (at(), &var) {
+                if let Some(l) = line {
                     LineBox {
-                        from: l.base.checked_sub(1).map_or("na posição inicial".into(), |i| format!("após {}", g.plies[i].label())),
-                        onback: { let base = l.base; move |()| at.set(At::Game(base)) },
-                        ondelete: remove_line,
+                        from: lines.ply(&g, l.origin).map_or("na posição inicial".into(), |p| format!("após {}", p.label())),
+                        onback: move |()| at.set(At::Game(base)),
+                        ondelete: { let id = l.id; move |()| open.delete_line(id) },
+                    }
+                }
+                if let Some(p) = waiting {
+                    div { class: "rounded-lg border-l-4 bg-secondary px-3.5 py-3",
+                        b { "{p.label()} — lance válido" }
+                        p { class: "mt-1.5 text-muted-foreground",
+                            if open.lines_task.read().is_some() { "Avaliando com o Stockfish…" } else { "O Stockfish não conseguiu avaliar este lance. Jogue outro lance para tentar de novo." }
+                        }
                     }
                 }
                 if let (Some(p), Some(ev)) = (shown, eval) { MoveCard { ply: p, eval: ev, before: best_eval } }
@@ -113,7 +121,7 @@ pub fn Review(open: Open) -> Element {
                         }
                     }
                     TabsContent { value: "moves",
-                        Moves { game, line: var.clone(), at, ondelete: remove_line }
+                        Moves { open }
                     }
                 }
             }
@@ -124,8 +132,14 @@ pub fn Review(open: Open) -> Element {
 /// Guarda a aba do painel, para ela continuar a mesma ao trocar de partida e voltar
 #[component]
 fn RememberPanel(panel: Signal<String>) -> Element {
-    let TabsCtx { active } = use_context();
+    let TabsCtx { mut active } = use_context();
     use_effect(move || panel.set(active()));
+    // criar uma variante mostra a aba Lances
+    use_effect(move || {
+        if *active.peek() != panel() {
+            active.set(panel());
+        }
+    });
     rsx! {}
 }
 
@@ -171,9 +185,13 @@ fn PlayerBar(game: ReadSignal<Game>, color: Color, ply: usize) -> Element {
 }
 
 #[component]
-fn EvalBar(eval: Option<Eval>, flipped: bool) -> Element {
+fn EvalBar(eval: Option<Eval>, pending: bool, flipped: bool) -> Element {
     let white = eval.as_ref().map_or(50.0, |e| e.win);
-    let text = eval.as_ref().map_or(String::new(), |e| format_eval(e).trim_start_matches(['+', '-']).to_string());
+    let text = match &eval {
+        _ if pending => "…".into(),
+        Some(e) => format_eval(e).trim_start_matches(['+', '-']).to_string(),
+        None => String::new(),
+    };
     let ahead = white >= 50.0;
     // o texto fica do lado de quem está melhor, sobre a cor dele
     let place = if ahead == flipped { "top-1" } else { "bottom-1" };
@@ -386,6 +404,9 @@ fn Tip(#[props(into)] title: String, #[props(default = "var(--primary)")] color:
     }
 }
 
+const DOT: &str =
+    "pointer-events-none absolute z-1 size-3 -translate-1/2 rounded-full border-2 border-white shadow-[0_0_3px_rgba(0,0,0,.6)]";
+
 #[component]
 fn EvalGraph(game: ReadSignal<Game>, at: Signal<At>) -> Element {
     let g = game.read();
@@ -400,6 +421,8 @@ fn EvalGraph(game: ReadSignal<Game>, at: Signal<At>) -> Element {
         let label = k.checked_sub(1).map_or("Início".into(), |i| g.plies[i].label());
         Some((k, format!("{label} · {}", format_eval(g.evals.get(k)?))))
     });
+    // a cor do lance, para a bolinha no encontro da linha com a avaliação
+    let color = |k: usize| k.checked_sub(1).and_then(|i| g.plies[i].cls()).map_or("var(--primary)", |c| c.look().2);
     rsx! {
         div {
             class: "relative mb-4 h-[90px] cursor-pointer overflow-hidden rounded-md bg-[#403e3a]",
@@ -427,9 +450,13 @@ fn EvalGraph(game: ReadSignal<Game>, at: Signal<At>) -> Element {
                     }
                 }
             }
-            if let At::Game(k) = at() { span { class: "pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[#8a8781]", style: "left:{x(k)}%" } }
+            if let At::Game(k) = at() {
+                span { class: "pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[#8a8781]", style: "left:{x(k)}%" }
+                if let Some(e) = g.evals.get(k) { span { class: DOT, style: "left:{x(k)}%;top:{100.0 - e.win}%;background:{color(k)}" } }
+            }
             if let Some((k, text)) = pointed {
                 span { class: "pointer-events-none absolute inset-y-0 -left-px w-0.5 bg-primary will-change-transform", style: "transform:translateX(var(--mouse))" }
+                span { class: DOT, style: "left:var(--mouse);top:var(--mouse-y);background:{color(k)}" }
                 span {
                     class: "pointer-events-none absolute top-1 rounded bg-background/90 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums",
                     // do lado com mais espaço

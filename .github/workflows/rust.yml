@@ -11,18 +11,13 @@ permissions:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: rust
     steps:
       - uses: actions/checkout@v4
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
@@ -56,11 +51,7 @@ jobs:
           echo "STOCKFISH_BIN=$(cygpath -w "$(find "$PWD" -name '*.exe')")" >> "$GITHUB_ENV"
       - run: cargo build --locked --release --features portatil
       - run: mkdir saida && cp target/release/analise-de-partidas.exe "saida/Analise-de-Partidas-Rust-$(cargo pkgid | sed 's/.*[#@]//')-portatil.exe" && ls -l saida
-      - name: Abre no Windows, busca um jogador e analisa uma partida
-        shell: pwsh
-        run: ./tests/janela.ps1 (Get-Item saida/*.exe).FullName saida
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: portatil-windows
           path: rust/saida

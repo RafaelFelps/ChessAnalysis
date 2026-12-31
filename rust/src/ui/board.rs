@@ -1,4 +1,4 @@
-use dioxus::prelude::*;
+use dioxus::{html::input_data::MouseButton, prelude::*};
 use shakmaty::{Board as Pieces, Chess, Color, File, Move, Position, Rank, Role, Square};
 use std::{cell::RefCell, rc::Rc};
 
@@ -8,7 +8,8 @@ use crate::analysis::Class;
 pub const GREEN: &str = "#4f9a2f";
 pub const RED: &str = "#ca3431";
 
-#[derive(Clone, PartialEq)]
+/// Uma seta ou, se as duas casas são a mesma, um círculo
+#[derive(Clone, Copy, PartialEq)]
 pub struct Arrow {
     pub from: Square,
     pub to: Square,
@@ -49,7 +50,23 @@ struct Slide {
     odd: bool,
 }
 
-/// Tabuleiro. Com `onmove`, aceita cliques, e só destinos legais.
+/// Cor da marca pela tecla segurada
+fn mark_color(held: Modifiers) -> &'static str {
+    if held.shift() {
+        "#e04848"
+    } else if held.ctrl() {
+        "#3b8fd9"
+    } else if held.alt() {
+        "#4fae3c"
+    } else {
+        "#f0a030"
+    }
+}
+
+const PROMOTIONS: [(Role, &str); 4] = [(Role::Queen, "Dama"), (Role::Knight, "Cavalo"), (Role::Rook, "Torre"), (Role::Bishop, "Bispo")];
+
+/// Tabuleiro. Com `onmove`, aceita cliques e arraste (ver `KEYS` em mod.rs), e só destinos legais.
+/// Com `onmark`, o botão direito desenha; `None` pede para limpar.
 #[component]
 pub fn Board(
     pos: Chess,
@@ -58,9 +75,19 @@ pub fn Board(
     #[props(default)] arrows: Vec<Arrow>,
     #[props(default)] badge: Option<(Square, Class)>,
     #[props(default)] animation: u32,
+    #[props(default)] marks: Vec<Arrow>,
     onmove: Option<EventHandler<Move>>,
+    onmark: Option<EventHandler<Option<Arrow>>>,
 ) -> Element {
     let mut selected = use_signal(|| None::<Square>);
+    let mut promoting = use_signal(|| None::<Square>);
+    let mut drawing = use_signal(|| None::<Arrow>);
+    // a escolha feita numa posição não vale na outra
+    use_effect(use_reactive!(|pos| {
+        let _ = pos;
+        selected.set(None);
+        promoting.set(None);
+    }));
     let moves: Vec<Move> = match (onmove, selected()) {
         (Some(_), Some(from)) => pos.legal_moves().into_iter().filter(|m| m.from() == Some(from)).collect(),
         _ => vec![],
@@ -83,10 +110,9 @@ pub fn Board(
             div { class: "squares",
                 for sq in squares {
                     {
-                        // shortcut: promoção sempre em dama, a escolha da peça entra na fase 5
-                        let target = moves.iter().find(|m| target_of(m) == sq && matches!(m.promotion(), None | Some(Role::Queen))).copied();
+                        let target = moves.iter().find(|m| target_of(m) == sq).copied();
                         let piece = pos.board().piece_at(sq);
-                        let mine = piece.is_some_and(|p| p.color == pos.turn());
+                        let mine = onmove.is_some() && piece.is_some_and(|p| p.color == pos.turn());
                         let (x, y) = xy(sq, flipped);
                         let mut class = String::from(if sq.is_light() { "sq light" } else { "sq" });
                         if last.is_some_and(|(a, b)| a == sq || b == sq) { class += " hl" }
@@ -104,9 +130,30 @@ pub fn Board(
                                 r#type: "button",
                                 class,
                                 "aria-label": "{sq}",
+                                "data-mine": mine,
                                 disabled: onmove.is_none(),
+                                onpointerdown: move |e| {
+                                    let color = mark_color(e.modifiers());
+                                    drawing.set((onmark.is_some() && e.trigger_button() == Some(MouseButton::Secondary)).then_some(Arrow { from: sq, to: sq, color }));
+                                },
+                                onpointerenter: move |e| {
+                                    if let Some(d) = drawing() {
+                                        // soltou fora do tabuleiro
+                                        drawing.set(e.held_buttons().contains(MouseButton::Secondary).then_some(Arrow { to: sq, ..d }));
+                                    }
+                                },
+                                onpointerup: move |_| {
+                                    if let (Some(d), Some(onmark)) = (drawing.take(), onmark) {
+                                        onmark.call(Some(d));
+                                    }
+                                },
                                 onclick: move |_| {
-                                    if let (Some(m), Some(onmove)) = (target, onmove) {
+                                    if let Some(onmark) = onmark {
+                                        onmark.call(None);
+                                    }
+                                    if target.is_some_and(|m| m.is_promotion()) {
+                                        promoting.set(Some(sq));
+                                    } else if let (Some(m), Some(onmove)) = (target, onmove) {
                                         selected.set(None);
                                         onmove.call(m);
                                     } else {
@@ -125,7 +172,7 @@ pub fn Board(
                 }
             }
             svg { class: "overlay", view_box: "0 0 8 8",
-                for a in arrows { ArrowShape { key: "{a.from}{a.to}", arrow: a, flipped } }
+                for (i, a) in arrows.into_iter().chain(marks).chain(drawing()).enumerate() { ArrowShape { key: "{i}", arrow: a, flipped } }
             }
             if let Some((sq, cls)) = badge {
                 {
@@ -133,6 +180,37 @@ pub fn Board(
                     rsx! {
                         div { class: "badge", style: "left:calc({f64::from(x + 1) * 12.5}% - 14px);top:calc({f64::from(y) * 12.5}% - 10px)",
                             ClassIcon { cls, size: "size-[26px] text-xs border-2 border-white" }
+                        }
+                    }
+                }
+            }
+            if let Some(to) = promoting() {
+                div { class: "absolute inset-0 z-3 rounded bg-black/45", onclick: move |_| { promoting.set(None); selected.set(None) },
+                    for (i, (role, name)) in PROMOTIONS.into_iter().enumerate() {
+                        if let Some(m) = moves.iter().find(|m| m.to() == to && m.promotion() == Some(role)).copied() {
+                            {
+                                // da casa de chegada para dentro do tabuleiro
+                                let (x, y) = xy(to, flipped);
+                                let y = if y == 0 { i as u32 } else { y - i as u32 };
+                                rsx! {
+                                    button {
+                                        key: "{name}",
+                                        r#type: "button",
+                                        class: "absolute size-[12.5%] cursor-pointer rounded-full bg-[#f2f2f2] p-1 shadow-md transition-colors hover:bg-primary",
+                                        style: "left:{f64::from(x) * 12.5}%;top:{f64::from(y) * 12.5}%",
+                                        "aria-label": "Promover a {name}",
+                                        onclick: move |e| {
+                                            e.stop_propagation();
+                                            promoting.set(None);
+                                            selected.set(None);
+                                            if let Some(onmove) = onmove {
+                                                onmove.call(m);
+                                            }
+                                        },
+                                        img { src: piece_src(pos.turn(), role), alt: "" }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -148,6 +226,9 @@ fn ArrowShape(arrow: Arrow, flipped: bool) -> Element {
         (f64::from(x) + 0.5, f64::from(y) + 0.5)
     };
     let ((x1, y1), (x2, y2)) = (center(arrow.from), center(arrow.to));
+    if arrow.from == arrow.to {
+        return rsx! { circle { cx: x1, cy: y1, r: "0.44", fill: "none", stroke: arrow.color, stroke_width: "0.08", opacity: "0.85" } };
+    }
     let len = (x2 - x1).hypot(y2 - y1);
     let (ux, uy) = ((x2 - x1) / len, (y2 - y1) / len);
     let (ex, ey) = (x2 - ux * 0.42, y2 - uy * 0.42); // base da ponta

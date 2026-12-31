@@ -4,17 +4,15 @@ use dioxus::{
     prelude::*,
 };
 use serde::{Serialize, de::DeserializeOwned};
-use shakmaty::Color;
-use std::{cell::LazyCell, time::Instant};
+use shakmaty::{Color, Move};
+use std::{cell::LazyCell, collections::HashMap, io, time::Instant};
 
-use super::{
-    Screen,
-    moves::{At, Variation},
-};
+use super::{Screen, board::Arrow};
 use crate::{
-    analysis::analyze_game,
+    analysis::{analyze_game, evaluate_position, judge_one},
     engine::{parallel, search},
     game::{Game, parse_game},
+    lines::{At, LineId, Lines, Pending},
     sources::{Account, RawGame, opening_name},
     store::{Shop, Store, data_dir},
 };
@@ -39,12 +37,18 @@ pub struct Open {
     pub me: Color,
     pub game: Signal<Game>,
     pub at: Signal<At>,
-    pub line: Signal<Option<Variation>>,
+    pub lines: Signal<Lines>,
+    /// Setas e círculos desenhados em cada posição; no círculo, as duas casas são a mesma
+    pub marks: Signal<HashMap<At, Vec<Arrow>>>,
     pub flipped: Signal<bool>,
     /// Aba do painel: "summary" ou "moves"
     pub panel: Signal<String>,
     pub status: Signal<Status>,
     task: Signal<Option<Task>>,
+    /// A avaliação das variantes, que corre junto com a da partida
+    pub lines_task: Signal<Option<Task>>,
+    /// Profundidade da última análise: as variantes usam a mesma
+    depth: Signal<u32>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -102,11 +106,14 @@ impl State {
             user: Signal::new_in_scope(user.into(), root),
             me,
             at: Signal::new_in_scope(At::Game(0), root),
-            line: Signal::new_in_scope(None, root),
+            lines: Signal::new_in_scope(Lines::default(), root),
+            marks: Signal::new_in_scope(HashMap::new(), root),
             flipped: Signal::new_in_scope(me.is_black(), root),
             panel: Signal::new_in_scope("summary".into(), root),
             status: Signal::new_in_scope(Status::Loading, root),
             task: Signal::new_in_scope(None, root),
+            lines_task: Signal::new_in_scope(None, root),
+            depth: Signal::new_in_scope(0, root),
         };
         self.tabs.write().push(open);
         self.show_tab(self.tabs.peek().len() - 1);
@@ -115,7 +122,9 @@ impl State {
 
     /// Fechar a aba que está na tela volta para a lista; fechar outra não muda a tela
     pub fn close(mut self, i: usize) {
-        self.tabs.write().remove(i).cancel();
+        let open = self.tabs.write().remove(i);
+        open.cancel();
+        open.cancel_lines();
         let active = *self.active.peek();
         if i == active && *self.screen.peek() == Screen::Review {
             self.show_games();
@@ -133,6 +142,7 @@ impl State {
     /// Analisa do começo, com a profundidade escolhida agora. Continua mesmo fora da tela.
     pub fn analyse(self, mut open: Open) {
         open.cancel();
+        open.cancel_lines();
         let mut game = match build_game(&open.raw.peek()) {
             Ok(g) => g,
             Err(e) => return open.status.set(Status::Stopped(format!("Não consegui ler esta partida: {e}"))),
@@ -140,6 +150,9 @@ impl State {
         open.game.set(game.clone());
         open.status.set(Status::Loading);
         let depth = *self.depth.peek();
+        open.depth.set(depth);
+        open.lines.write().forget_evals();
+        open.evaluate_lines();
         open.task.set(Some(spawn_forever(async move {
             let started = Instant::now();
             let progress = |done: usize, total: usize| {
@@ -188,15 +201,75 @@ impl Open {
         }
     }
 
-    pub fn step(mut self, forward: bool) {
-        let last = self.game.peek().plies.len();
+    fn cancel_lines(mut self) {
+        if let Some(task) = self.lines_task.write().take() {
+            task.cancel();
+        }
+    }
+
+    /// Joga um lance no tabuleiro: avança, ou cria e continua uma variante
+    pub fn play(mut self, m: Move) {
         let at = *self.at.peek();
-        let next = match (at, self.line.peek().as_ref()) {
-            (At::Game(k), _) => At::Game(if forward { (k + 1).min(last) } else { k.saturating_sub(1) }),
-            (At::Line(1), Some(l)) if !forward => At::Game(l.base),
-            (At::Line(k), Some(l)) => At::Line(if forward { (k + 1).min(l.moves.len()) } else { k - 1 }),
-            (At::Line(_), None) => At::Game(0),
-        };
+        let next = self.lines.write().play(&self.game.peek(), at, m);
+        self.at.set(next);
+        if matches!(next, At::Line(..)) {
+            self.panel.set("moves".into());
+            self.evaluate_lines();
+        }
+    }
+
+    pub fn delete_line(mut self, id: LineId) {
+        let at = *self.at.peek();
+        let next = self.lines.write().delete(id, at);
+        self.at.set(next);
+    }
+
+    /// Avalia o que falta nas variantes, uma posição por vez, sem parar a análise da partida
+    fn evaluate_lines(mut self) {
+        if self.lines_task.peek().is_some() {
+            return; // a que está correndo já vai chegar no lance novo
+        }
+        self.lines_task.set(Some(spawn_forever(async move {
+            if let Err(e) = self.evaluate_pending().await {
+                eprintln!("A variante não foi avaliada: {e}");
+            }
+            self.lines_task.set(None);
+        })));
+    }
+
+    async fn evaluate_pending(mut self) -> io::Result<()> {
+        let depth = *self.depth.peek();
+        let analyse = async |fen: String, depth: u32| search(&fen, depth).await;
+        loop {
+            let next = self.lines.peek().pending(&self.game.peek(), *self.at.peek());
+            match next {
+                Some(Pending::Position(at, pos)) => {
+                    let eval = evaluate_position(&pos, depth, &analyse).await?;
+                    self.lines.write().set_eval(at, eval);
+                }
+                Some(Pending::Move { at, ply, previous, before, after }) => {
+                    let ply = judge_one(*ply, previous.map(|p| *p), &before, &after, depth, analyse).await?;
+                    self.lines.write().set_ply(at, ply);
+                }
+                None => return Ok(()),
+            }
+        }
+    }
+
+    /// Desenha uma marca nesta posição, ou apaga a que já está ali. `None` limpa todas.
+    pub fn mark(mut self, mark: Option<Arrow>) {
+        let mut all = self.marks.write();
+        let marks = all.entry(*self.at.peek()).or_default();
+        let Some(mark) = mark else { return marks.clear() };
+        let repeated = marks.contains(&mark);
+        marks.retain(|m| (m.from, m.to) != (mark.from, mark.to));
+        if !repeated {
+            marks.push(mark);
+        }
+    }
+
+    pub fn step(mut self, forward: bool) {
+        let next = self.lines.peek().step(&self.game.peek(), *self.at.peek(), forward);
         self.at.set(next);
     }
 
@@ -212,10 +285,8 @@ impl Open {
             "Home" | "ArrowUp" => self.at.set(At::Game(0)),
             "End" | "ArrowDown" => self.go_to_end(),
             "Escape" => {
-                let (at, base) = (*self.at.peek(), self.line.peek().as_ref().map(|l| l.base));
-                if let (At::Line(_), Some(base)) = (at, base) {
-                    self.at.set(At::Game(base));
-                }
+                let root = self.lines.peek().root(*self.at.peek());
+                self.at.set(At::Game(root));
             }
             _ => self.flipped.toggle(),
         }

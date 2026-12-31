@@ -21,7 +21,7 @@ Valores em JSON, com os nomes de campo do app atual, para a importação ser dir
 - `terminal`: verdadeiro em mate ou empate, sem linhas
 
 ## Variante (`Line`)
-- `id`, `parent` (outra variante ou a partida), `base`, `moves`, `evals`, `idx`
+- `id`, `origin` (a posição de onde sai: na partida ou em outra variante), `moves`, `evals`, `idx`
 - Apagar uma variante apaga as que saem dela. Vive só enquanto a partida está aberta.
 
 ## Análise em fila (`Job`)

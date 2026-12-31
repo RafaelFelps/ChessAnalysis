@@ -77,11 +77,11 @@ description: "Tarefas do port para Rust"
 
 **Independent Test**: roteiro 3 de `quickstart.md`
 
-- [ ] T025 [US2] Clique, arraste, destinos legais e promoção em `rust/src/ui/board.rs`, com teste de fluidez no Windows
-- [ ] T026 [US2] Árvore de variantes com testes em `rust/src/lines.rs`, conforme `data-model.md` `Line.parent` e `Line.base`
-- [ ] T027 [US2] Avaliar e classificar os lances da variante sem interromper a análise principal em `rust/src/lines.rs`
-- [ ] T028 [US2] Mostrar, navegar e apagar variantes em `rust/src/ui/moves.rs` e `rust/src/ui/review.rs`
-- [ ] T029 [US2] Setas e círculos por lance, nas quatro cores, em `rust/src/ui/board.rs`
+- [X] T025 [US2] Clique, arraste, destinos legais e promoção em `rust/src/ui/board.rs`, com a fluidez conferida pelo Rafael no portátil
+- [X] T026 [US2] Árvore de variantes com testes em `rust/src/lines.rs`, conforme `data-model.md` `Line.origin`
+- [X] T027 [US2] Avaliar e classificar os lances da variante sem interromper a análise principal em `rust/src/lines.rs`
+- [X] T028 [US2] Mostrar, navegar e apagar variantes em `rust/src/ui/moves.rs` e `rust/src/ui/review.rs`
+- [X] T029 [US2] Setas e círculos por lance, nas quatro cores, em `rust/src/ui/board.rs`
 
 ---
 

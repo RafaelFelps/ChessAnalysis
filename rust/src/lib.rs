@@ -4,6 +4,7 @@ pub mod brilliant;
 pub mod engine;
 pub mod game;
 pub mod insights;
+pub mod lines;
 pub mod profile;
 pub mod sources;
 pub mod store;

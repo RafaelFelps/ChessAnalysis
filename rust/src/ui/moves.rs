@@ -2,26 +2,12 @@
 use dioxus::prelude::*;
 use shakmaty::{Color, Role};
 
-use super::{ClassIcon, Dot, board::piece_src, components::icons::X};
+use super::{ClassIcon, Dot, board::piece_src, components::icons::X, state::Open};
 use crate::{
-    analysis::{Class, Eval, fixed, round},
-    game::{Game, Ply},
+    analysis::{Class, fixed, round},
+    game::Ply,
+    lines::{At, Line},
 };
-
-/// Lances testados a partir da posição `base` da partida
-#[derive(Clone, PartialEq)]
-pub struct Variation {
-    pub base: usize,
-    pub moves: Vec<Ply>,
-    pub evals: Vec<Eval>,
-}
-
-/// Onde o usuário está: na partida ou na variante, sempre contando os lances já feitos
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum At {
-    Game(usize),
-    Line(usize),
-}
 
 /// Rola só a lista, nunca a página, até o lance atual
 const KEEP_VISIBLE: &str = "const l = document.getElementById('moves'), c = l?.querySelector('[data-active=true]');
@@ -30,7 +16,8 @@ if (c) { const y = c.getBoundingClientRect().top - l.getBoundingClientRect().top
 const COLS: &str = "grid grid-cols-[26px_1fr_1fr] gap-x-1 gap-y-0.5";
 
 #[component]
-pub fn Moves(game: ReadSignal<Game>, line: Option<Variation>, at: Signal<At>, ondelete: EventHandler<()>) -> Element {
+pub fn Moves(open: Open) -> Element {
+    let Open { game, at, lines, .. } = open;
     use_effect(move || {
         at.read();
         document::eval(KEEP_VISIBLE);
@@ -45,27 +32,36 @@ pub fn Moves(game: ReadSignal<Game>, line: Option<Variation>, at: Signal<At>, on
             span { Dot { color: Color::Black } "Pretas" }
         }
         div { id: "moves", class: "thin-scroll {COLS} max-h-[65vh] content-start overflow-y-auto py-0.5 pr-1",
-            // shortcut: conta com a partida começando nas brancas; a posição inicial própria entra na fase 5
-            for (row, pair) in g.plies.chunks(2).enumerate() {
+            // uma linha por número de lance; se as pretas começam, a primeira só tem o lance delas
+            for pair in g.plies.chunk_by(|a, _| a.color.is_white()) {
                 {
-                    let from = |i: usize| line.clone().filter(|l| l.base == row * 2 + i);
+                    let (white, black) = match pair {
+                        [w, b] => (Some(w), Some(b)),
+                        [p] if p.color.is_white() => (Some(p), None),
+                        _ => (None, pair.first()),
+                    };
                     // a variante que troca o lance das brancas divide a linha: "3. e3 …", variante, "3. … e6"
-                    let split = from(0).filter(|_| pair.len() == 2);
+                    let branches = white.map(|w| At::Game(w.index)).filter(|at| lines.read().from(*at).next().is_some());
+                    let split = branches.is_some() && black.is_some();
                     let number = format!("{}.", pair[0].move_number);
                     rsx! {
                         Number { text: number.clone() }
-                        Cell { ply: pair[0].clone(), longest, at }
-                        if let Some(l) = split {
-                            Skip {}
-                            VariationRow { line: l, at, ondelete }
+                        if let Some(p) = white { Cell { ply: p.clone(), longest, at } } else { span {} }
+                        if split { Skip {} } else if black.is_none() { span {} }
+                        if let Some(origin) = branches { Variations { open, origin } }
+                        if split {
                             Number { text: number }
                             Skip {}
                         }
-                        if let Some(p) = pair.get(1) { Cell { ply: p.clone(), longest, at } } else { span {} }
-                        if let Some(l) = from(1) { VariationRow { line: l, at, ondelete } }
+                        if let Some(p) = black {
+                            Cell { ply: p.clone(), longest, at }
+                            Variations { open, origin: At::Game(p.index) }
+                        }
                     }
                 }
             }
+            // jogadas depois do fim da partida
+            Variations { open, origin: At::Game(g.plies.len()) }
         }
         if g.plies.iter().any(|p| p.time_spent.is_some()) {
             div { class: "{COLS} mt-1.5 border-t px-1 pt-2 text-[11px] text-muted-foreground",
@@ -140,33 +136,51 @@ fn Cell(ply: Ply, longest: f64, at: Signal<At>) -> Element {
     }
 }
 
-/// Uma variante em linha corrida: "2… f6 3. h3 h5"
+/// As variantes que saem de uma posição
 #[component]
-fn VariationRow(line: Variation, at: Signal<At>, ondelete: EventHandler<()>) -> Element {
+fn Variations(open: Open, origin: At) -> Element {
     rsx! {
-        div { class: "group relative col-span-full my-1 ml-[18px] flex flex-wrap items-center gap-0.5 rounded-r-md border-l-2 border-l-[#8b8880] bg-white/5 py-1 pr-7 pl-2 text-[12.5px]",
+        for line in open.lines.read().from(origin) { VariationRow { key: "{line.id}", open, line: line.clone() } }
+    }
+}
+
+/// Uma variante em linha corrida: "2… f6 3. h3 h5", com as que trocam um lance dela logo depois do lance
+#[component]
+fn VariationRow(open: Open, line: Line) -> Element {
+    let Open { mut at, lines, .. } = open;
+    let id = line.id;
+    let branches = |i: usize| lines.read().from(At::Line(id, i)).next().is_some();
+    rsx! {
+        div { class: "relative col-span-full my-1 ml-[18px] flex basis-full flex-wrap items-center gap-0.5 rounded-r-md border-l-2 border-l-[#8b8880] bg-white/5 py-1 pr-7 pl-2 text-[12.5px]",
             for (i, p) in line.moves.iter().enumerate() {
-                if p.color == Color::White || i == 0 {
+                if p.color.is_white() || i == 0 || branches(i - 1) {
                     span { class: "mr-px ml-1 text-xs text-[#8b8880] tabular-nums", "{p.move_number}{p.color.fold_wb(\".\", \"…\")}" }
                 }
                 button {
                     r#type: "button",
-                    class: if at() == At::Line(i + 1) { "inline-flex cursor-pointer items-center gap-0.5 rounded bg-[#45433e] px-1 py-0.5 font-semibold shadow-[inset_0_-2px_0_var(--primary)]" }
+                    class: if at() == At::Line(id, i + 1) { "inline-flex cursor-pointer items-center gap-0.5 rounded bg-[#45433e] px-1 py-0.5 font-semibold shadow-[inset_0_-2px_0_var(--primary)]" }
                         else { "inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 font-semibold transition-colors hover:bg-white/10" },
-                    "data-active": at() == At::Line(i + 1),
-                    onclick: move |_| at.set(At::Line(i + 1)),
+                    title: p.cls().map(|c| c.look().0),
+                    "data-active": at() == At::Line(id, i + 1),
+                    onclick: move |_| at.set(At::Line(id, i + 1)),
                     if p.piece != Role::Pawn && !p.san.starts_with("O-O") {
                         img { class: "size-[15px] {PIECE_SHADOW[p.color as usize]}", src: piece_src(p.color, p.piece), alt: "" }
                     }
                     span { style: "color:{p.cls().map_or(\"inherit\", san_color)}", {figurine(p)} }
-                    if let Some(cls) = p.cls() { ClassIcon { cls, size: "size-3 text-[7px]" } }
+                    if let Some(cls) = p.cls() {
+                        ClassIcon { cls, size: "size-3 text-[7px]" }
+                    } else if open.lines_task.read().is_some() {
+                        span { class: "ml-0.5 size-2.5 animate-spin rounded-full border-2 border-muted-foreground/40 border-t-primary", title: "Avaliando…" }
+                    }
                 }
+                Variations { open, origin: At::Line(id, i) }
             }
             button {
                 r#type: "button",
-                class: "absolute top-1.5 right-1 cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-[#ee6b5d] focus-visible:opacity-100",
+                class: "absolute top-1.5 right-1 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:text-[#ee6b5d]",
                 "aria-label": "Apagar variante",
-                onclick: move |_| ondelete.call(()),
+                title: "Apagar variante",
+                onclick: move |_| open.delete_line(id),
                 X { class: "size-3.5" }
             }
         }

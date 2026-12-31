@@ -242,6 +242,25 @@ async fn find_brilliant(
     if ply.cls().is_some_and(Class::may_be_brilliant) { brilliant::detect(ply, before, after, depth, analyse).await } else { Ok(None) }
 }
 
+/// Classifica um lance avulso, de uma variante; `previous` é o que veio antes dele, se houver.
+pub async fn judge_one(
+    ply: Ply,
+    previous: Option<Ply>,
+    before: &Eval,
+    after: &Eval,
+    depth: u32,
+    analyse: impl AsyncFn(String, u32) -> io::Result<Search>,
+) -> io::Result<Ply> {
+    let mut plies: Vec<Ply> = previous.into_iter().chain([ply]).collect();
+    let i = plies.len() - 1;
+    judge(&mut plies, i, before, after);
+    let mut ply = plies.remove(i);
+    if let Some(b) = find_brilliant(&ply, before, after, depth, &analyse).await? {
+        set_brilliant(&mut ply, b);
+    }
+    Ok(ply)
+}
+
 fn set_brilliant(ply: &mut Ply, b: Brilliant) {
     if let Some(j) = &mut ply.judged {
         j.cls = Class::Brilliant;
