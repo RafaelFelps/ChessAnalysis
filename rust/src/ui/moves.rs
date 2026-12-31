@@ -73,8 +73,8 @@ pub fn Moves(open: Open) -> Element {
                 button {
                     r#type: "button",
                     role: "menuitem",
-                    class: "absolute flex w-[230px] cursor-pointer items-center gap-2 rounded-md border bg-card px-3 py-2 text-left text-[13px] font-semibold shadow-lg transition-colors hover:bg-accent",
-                    style: "left:min({x}px,100vw - 240px);top:min({y}px,100vh - 50px)",
+                    class: "absolute flex cursor-pointer whitespace-nowrap items-center gap-2 rounded-md border bg-card px-3 py-2 text-left text-[13px] font-semibold shadow-lg transition-colors hover:bg-accent",
+                    style: "left:min({x}px,100vw - 260px);top:min({y}px,100vh - 50px)",
                     onmounted: move |e| async move { let _ = e.set_focus(true).await; },
                     onclick: move |_| open.delete_line(id, i),
                     X { class: "size-3.5 text-[#ee6b5d]" }
