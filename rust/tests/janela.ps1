@@ -43,8 +43,13 @@ Start-Sleep 5; Photo '1-busca'
 
 Click 400 450; [System.Windows.Forms.SendKeys]::SendWait('hikaru{ENTER}')
 Start-Sleep 15; Photo '2-lista'
-Click 500 350; Start-Sleep 60; Photo '3-partida'
-[System.Windows.Forms.SendKeys]::SendWait('{RIGHT}{RIGHT}{RIGHT}'); Start-Sleep 1; Photo '4-lances'
+# três partidas ao mesmo tempo: todas precisam andar
+Click 500 350; Start-Sleep 3
+Click 720 184; Start-Sleep 1; Click 500 461; Start-Sleep 3
+Click 720 184; Start-Sleep 1; Click 500 529; Start-Sleep 3; Photo '3-tres-abas'
+Start-Sleep 15; Photo '4-tres-abas-15s'
+Start-Sleep 25; Photo '5-tres-abas-40s'
+[System.Windows.Forms.SendKeys]::SendWait('{RIGHT}{RIGHT}{RIGHT}'); Start-Sleep 1; Photo '6-lances'
 
 $second = Start-Process $App -PassThru
 if (-not $second.WaitForExit(10000)) { throw 'A segunda janela deveria fechar sozinha' }
