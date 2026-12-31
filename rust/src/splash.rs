@@ -75,15 +75,16 @@ unsafe fn open() -> HWND {
         }
         InitCommonControlsEx(&INITCOMMONCONTROLSEX { dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32, dwICC: ICC_ANIMATE_CLASS });
         let (x, y) = ((GetSystemMetrics(SM_CXSCREEN) - SIZE.0) / 2, (GetSystemMetrics(SM_CYSCREEN) - SIZE.1) / 2);
-        let create = |ex, class, style, (x, y, w, h), parent| {
-            CreateWindowExW(ex, class, null(), style, x, y, w, h, parent, std::ptr::null_mut(), module, null())
+        let create = |ex, class, name, style, (x, y, w, h), parent| {
+            CreateWindowExW(ex, class, name, style, x, y, w, h, parent, std::ptr::null_mut(), module, null())
         };
         // sem ativar: o foco fica livre para a janela do app
         let ex = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-        let window = create(ex, w!("STATIC"), WS_POPUP | SS_BITMAP, (x, y, SIZE.0, SIZE.1), std::ptr::null_mut());
+        let window =
+            create(ex, w!("STATIC"), w!("Abrindo Análise de Partidas"), WS_POPUP | SS_BITMAP, (x, y, SIZE.0, SIZE.1), std::ptr::null_mut());
         SendMessageW(window, STM_SETIMAGE, IMAGE_BITMAP as usize, image as isize);
         let style = WS_CHILD | WS_VISIBLE | ACS_AUTOPLAY | ACS_TIMER;
-        let loading = create(0, w!("SysAnimate32"), style, (452, 152, 24, 24), window);
+        let loading = create(0, w!("SysAnimate32"), null(), style, (452, 152, 24, 24), window);
         SendMessageW(loading, ACM_OPENW, module as usize, 2);
         ShowWindow(window, SW_SHOWNOACTIVATE);
         window

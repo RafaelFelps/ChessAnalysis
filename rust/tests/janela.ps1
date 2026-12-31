@@ -29,7 +29,7 @@ function Photo($name) {
 
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process $App -PassThru
-while ([Win.Api]::FindWindow('Static', [NullString]::Value) -eq [IntPtr]::Zero) {
+while ([Win.Api]::FindWindow('Static', 'Abrindo Análise de Partidas') -eq [IntPtr]::Zero) {
   if ($clock.Elapsed.TotalSeconds -gt 30) { throw 'O aviso de abertura não apareceu' }
   Start-Sleep -Milliseconds 20
 }
@@ -43,8 +43,8 @@ do {
 "Janela aberta em $($clock.Elapsed.TotalSeconds) s"
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 "Tela: $($b.Width)x$($b.Height)"
-Start-Sleep -Milliseconds 300
-if ([Win.Api]::FindWindow('Static', [NullString]::Value) -ne [IntPtr]::Zero) { throw 'O aviso de abertura não sumiu' }
+Start-Sleep -Milliseconds 500
+if ([Win.Api]::FindWindow('Static', 'Abrindo Análise de Partidas') -ne [IntPtr]::Zero) { throw 'O aviso de abertura não sumiu' }
 [void][Win.Api]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1024, 720, 0x40) # sempre na frente: o console do servidor cobria a janela
 [void][Win.Api]::SetForegroundWindow($h)
 Start-Sleep 5; Photo '1-busca'
