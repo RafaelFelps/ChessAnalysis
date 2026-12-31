@@ -43,10 +43,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - name: Baixa o Stockfish 19 oficial
+      - name: Baixa o Stockfish 19 oficial e confere o arquivo
         env:
           GH_TOKEN: ${{ github.token }}
+          SHA256: 3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7
         run: |
-          gh release view sf_19 --repo official-stockfish/Stockfish --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
-          gh release download sf_19 --repo official-stockfish/Stockfish --pattern '*windows*' --dir "$RUNNER_TEMP/sf"
-          cd "$RUNNER_TEMP/sf" && sha256sum * && for z in *.zip; do unzip -l "$z"; done
+          mkdir "$RUNNER_TEMP/sf" && cd "$RUNNER_TEMP/sf"
+          gh release download sf_19 --repo official-stockfish/Stockfish --pattern stockfish-windows-x86-64-universal.zip --output sf.zip
+          echo "$SHA256  sf.zip" | sha256sum --check
+          7z x sf.zip > /dev/null
+          echo "STOCKFISH_BIN=$(cygpath -w "$(find "$PWD" -name '*.exe')")" >> "$GITHUB_ENV"
+      - run: cargo build --locked --release --features portatil
+      - run: mkdir saida && cp target/release/analise-de-partidas.exe "saida/Analise-de-Partidas-Rust-$(cargo pkgid | sed 's/.*[#@]//')-portatil.exe" && ls -l saida
+      - name: Abre no Windows, busca um jogador e analisa uma partida
+        shell: pwsh
+        run: ./tests/janela.ps1 (Get-Item saida/*.exe).FullName saida
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portatil-windows
+          path: rust/saida
+          retention-days: 14

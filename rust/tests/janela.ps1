@@ -1,0 +1,48 @@
+# Abre o portátil como uma pessoa faria e fotografa a tela. Uso: janela.ps1 <executável> <pasta das imagens>
+param([string]$App, [string]$Out)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Win -Name Api -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+'@
+function Click($x, $y) {
+  [void][Win.Api]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
+  [Win.Api]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Win.Api]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+}
+function Photo($name) {
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($img); $g.CopyFromScreen(0, 0, 0, 0, $img.Size)
+  $img.Save((Join-Path (Resolve-Path $Out) "$name.png")); $g.Dispose(); $img.Dispose()
+}
+
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
+$p = Start-Process $App -PassThru
+while (-not $p.MainWindowHandle -or $p.MainWindowHandle -eq 0) {
+  if ($clock.Elapsed.TotalSeconds -gt 60) { throw 'A janela não abriu em 60 segundos' }
+  Start-Sleep -Milliseconds 100; $p.Refresh()
+}
+"Janela aberta em $($clock.Elapsed.TotalSeconds) s"
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+"Tela: $($b.Width)x$($b.Height)"
+[void][Win.Api]::MoveWindow($p.MainWindowHandle, 0, 0, 1024, 740, $true)
+[void][Win.Api]::SetForegroundWindow($p.MainWindowHandle)
+Start-Sleep 5; Photo '1-busca'
+
+Click 400 450; [System.Windows.Forms.SendKeys]::SendWait('hikaru{ENTER}')
+Start-Sleep 15; Photo '2-lista'
+Click 500 350; Start-Sleep 60; Photo '3-partida'
+[System.Windows.Forms.SendKeys]::SendWait('{RIGHT}{RIGHT}{RIGHT}'); Start-Sleep 1; Photo '4-lances'
+
+$second = Start-Process $App -PassThru
+if (-not $second.WaitForExit(10000)) { throw 'A segunda janela deveria fechar sozinha' }
+$engine = Join-Path $env:APPDATA 'analise-de-partidas-rust/stockfish-19.exe'
+if (-not (Test-Path $engine)) { throw 'O motor não foi gravado' }
+$p.Refresh(); if ($p.HasExited) { throw 'O app fechou sozinho' }
+Get-Process stockfish-19 | Format-Table Id, CPU
+[void]$p.CloseMainWindow(); Start-Sleep 3
+if (Get-Process stockfish-19 -ErrorAction SilentlyContinue) { throw 'O motor ficou aberto depois de fechar o app' }
+'Tudo certo'
