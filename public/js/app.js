@@ -168,13 +168,15 @@ async function recentGames() {
   const last = loaded[loaded.length - 1];
   const newer = archives.map(archivePath).filter((m) => m > last); // terminam em AAAA/MM
   const months = [last, ...newer];
-  const pages = await Promise.all(months.map((m) => api(m)));
+  // um pedido por vez: o chess.com só limita consultas em paralelo
+  const recent = [];
+  for (const m of months) recent.push(...standardGames((await api(m)).games));
   if (state.archives === loaded) {
     // os meses novos entram no fim, então a posição de "carregar mais antigas" continua válida
     state.archives = [...loaded, ...newer];
     renderProfile(username);
   }
-  return pages.flatMap((p) => standardGames(p.games));
+  return recent;
 }
 
 // Lichess: lê páginas até encontrar uma partida que já está na lista
